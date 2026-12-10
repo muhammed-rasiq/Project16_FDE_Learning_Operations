@@ -1,0 +1,15 @@
+docker :  Container fde-learning-operations-api-run-3d20bdfd2a2a Creating 
+At line:1 char:1
++ docker compose run --rm --no-deps -e FDE_MODE=live api python -c $py  ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Container fde-...d2a2a Creating :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Container fde-learning-operations-api-run-3d20bdfd2a2a Created 
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "/srv/app/app/settings.py", line 18, in from_environment
+    raise ValueError("This Phase 0 baseline accepts only local-synthetic mode")
+ValueError: This Phase 0 baseline accepts only local-synthetic mode
+
+exit code: 1

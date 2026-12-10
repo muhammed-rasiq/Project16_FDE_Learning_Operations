@@ -1,0 +1,1 @@
+worker-1  | {"event": "probe_completed", "probe_id": "initial-probe"}

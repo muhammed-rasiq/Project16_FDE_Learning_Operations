@@ -1,0 +1,12 @@
+ Container fde-learning-operations-db-1 Starting 
+ Container fde-learning-operations-db-1 Started 
+HTTP/1.1 200 OK
+date: Thu, 10 Dec 2026 16:27:15 GMT
+server: uvicorn
+content-length: 58
+content-type: application/json
+x-correlation-id: be444253-e056-47e9-bd0a-2cb9a4778277
+cache-control: no-store
+
+{"status":"ready","schema_revision":"0001_fde_foundation"}
+PASS: liveness, readiness, correlation, DB summary, durable probe, SSR and unknown route

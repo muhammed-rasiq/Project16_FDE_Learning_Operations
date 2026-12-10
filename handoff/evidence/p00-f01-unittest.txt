@@ -1,0 +1,16 @@
+docker : test_duplicate_probe_attempt_preserves_completion 
+(test_foundation.FoundationTest.test_duplicate_probe_attempt_preserves_completion) ... ok
+At line:1 char:1
++ docker compose exec -T api python -m unittest discover -s tests -v 2> ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (test_duplicate_...pletion) ... ok:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+test_migration_and_seed_replay (test_foundation.FoundationTest.test_migration_and_seed_replay) ... ok
+test_live_mode_or_remote_host_denied (test_foundation.SettingsTest.test_live_mode_or_remote_host_denied) ... ok
+test_missing_credentials_denied (test_foundation.SettingsTest.test_missing_credentials_denied) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.131s
+
+OK

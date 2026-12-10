@@ -1,0 +1,15 @@
+     version_num     
+---------------------
+ 0001_fde_foundation
+(1 row)
+
+ count 
+-------
+     3
+(1 row)
+
+ count 
+-------
+     1
+(1 row)
+

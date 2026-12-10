@@ -1,0 +1,15 @@
+docker :  Container fde-learning-operations-api-run-0ef536788acf Creating 
+At line:1 char:1
++ docker compose run --rm --no-deps -e PGHOST=10.0.0.5 api python -c $p ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Container fde-...88acf Creating :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Container fde-learning-operations-api-run-0ef536788acf Created 
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "/srv/app/app/settings.py", line 31, in from_environment
+    raise ValueError("P00 PostgreSQL must be on localhost or the Compose db service")
+ValueError: P00 PostgreSQL must be on localhost or the Compose db service
+
+exit code: 1

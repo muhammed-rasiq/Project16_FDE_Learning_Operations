@@ -1,0 +1,6 @@
+ Container fde-learning-operations-db-1 Running 
+ Container fde-learning-operations-db-1 Waiting 
+ Container fde-learning-operations-db-1 Healthy 
+ Container fde-learning-operations-migrate-run-5023be71bef1 Creating 
+ Container fde-learning-operations-migrate-run-5023be71bef1 Created 
+exit code: 0

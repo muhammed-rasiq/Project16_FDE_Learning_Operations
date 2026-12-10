@@ -1,0 +1,13 @@
+P00-U01 Browser Checks Notes
+
+Browser: Google Chrome (Version 158.0.8127.108)
+Desktop Width: 1876px (maximised window)
+Narrow Width: 393x852 (Chrome DevTools device mode, iPhone 16)
+
+Findings:
+- Healthy state: Shows correct database revision (0001_fde_foundation), active worker, succeeded probe, and 3 synthetic scenarios.
+- Keyboard test: N/A: no interactive elements in the P00 shell (Tab does not highlight anything).
+- Navigation check: No unfinished modules (Lessons, Practice, Peer help) are present in the navigation.
+- API lost state: Page correctly showed "Runtime data is unavailable. Check API readiness and refresh." with no stale data.
+- Recovery: After starting the API, the page correctly recovered to the healthy state. API restart re-ran migrate successfully, confirming idempotency.
+Note: p00-f01-web-desktop.png was not retained; p00-u01-healthy-desktop.png is the healthy desktop capture for both F01 and U01.

@@ -1,0 +1,32 @@
+ Container fde-learning-operations-db-1 Stopping 
+ Container fde-learning-operations-db-1 Stopped 
+--- live ---
+HTTP/1.1 200 OK
+date: Thu, 10 Dec 2026 16:22:46 GMT
+server: uvicorn
+content-length: 18
+content-type: application/json
+x-correlation-id: 8254704b-97f3-470a-9990-91f4345b3b5f
+cache-control: no-store
+
+{"status":"alive"}
+--- ready ---
+HTTP/1.1 503 Service Unavailable
+date: Thu, 10 Dec 2026 16:22:47 GMT
+server: uvicorn
+content-length: 64
+content-type: application/json
+x-correlation-id: ff277311-8967-4118-8286-de8f3d349684
+cache-control: no-store
+
+{"status":"unavailable","code":"SCHEMA_OR_DATABASE_UNAVAILABLE"}
+--- summary ---
+HTTP/1.1 503 Service Unavailable
+date: Thu, 10 Dec 2026 16:22:53 GMT
+server: uvicorn
+content-length: 51
+content-type: application/json
+x-correlation-id: 03b3b20d-e410-40f7-9857-2927c5be17d0
+cache-control: no-store
+
+{"error":{"code":"DATABASE_OR_SCHEMA_UNAVAILABLE"}}

@@ -1,0 +1,61 @@
+ Container fde-learning-operations-web-1 Stopping 
+ Container fde-learning-operations-worker-1 Stopping 
+ Container fde-learning-operations-web-1 Stopped 
+ Container fde-learning-operations-web-1 Removing 
+ Container fde-learning-operations-web-1 Removed 
+ Container fde-learning-operations-api-1 Stopping 
+ Container fde-learning-operations-worker-1 Stopped 
+ Container fde-learning-operations-worker-1 Removing 
+ Container fde-learning-operations-worker-1 Removed 
+ Container fde-learning-operations-api-1 Stopped 
+ Container fde-learning-operations-api-1 Removing 
+ Container fde-learning-operations-api-1 Removed 
+ Container fde-learning-operations-migrate-1 Stopping 
+ Container fde-learning-operations-migrate-1 Stopped 
+ Container fde-learning-operations-migrate-1 Removing 
+ Container fde-learning-operations-migrate-1 Removed 
+ Container fde-learning-operations-db-1 Stopping 
+ Container fde-learning-operations-db-1 Stopped 
+ Container fde-learning-operations-db-1 Removing 
+ Container fde-learning-operations-db-1 Removed 
+ Network fde-learning-operations_default Removing 
+ Network fde-learning-operations_default Removed 
+ Network fde-learning-operations_default Creating 
+ Network fde-learning-operations_default Created 
+ Container fde-learning-operations-db-1 Creating 
+ Container fde-learning-operations-db-1 Created 
+ Container fde-learning-operations-migrate-1 Creating 
+ Container fde-learning-operations-migrate-1 Created 
+ Container fde-learning-operations-worker-1 Creating 
+ Container fde-learning-operations-api-1 Creating 
+ Container fde-learning-operations-api-1 Created 
+ Container fde-learning-operations-web-1 Creating 
+ Container fde-learning-operations-worker-1 Created 
+ Container fde-learning-operations-web-1 Created 
+ Container fde-learning-operations-db-1 Starting 
+ Container fde-learning-operations-db-1 Started 
+ Container fde-learning-operations-db-1 Waiting 
+ Container fde-learning-operations-db-1 Healthy 
+ Container fde-learning-operations-migrate-1 Starting 
+ Container fde-learning-operations-migrate-1 Started 
+ Container fde-learning-operations-migrate-1 Waiting 
+ Container fde-learning-operations-migrate-1 Exited 
+ Container fde-learning-operations-worker-1 Starting 
+ Container fde-learning-operations-api-1 Starting 
+ Container fde-learning-operations-worker-1 Started 
+ Container fde-learning-operations-api-1 Started 
+ Container fde-learning-operations-api-1 Waiting 
+ Container fde-learning-operations-api-1 Healthy 
+ Container fde-learning-operations-web-1 Starting 
+ Container fde-learning-operations-web-1 Started 
+PASS: liveness, readiness, correlation, DB summary, durable probe, SSR and unknown route
+ count 
+-------
+     3
+(1 row)
+
+      id       |         completed_at          
+---------------+-------------------------------
+ initial-probe | 2026-12-10 13:27:48.490964+00
+(1 row)
+

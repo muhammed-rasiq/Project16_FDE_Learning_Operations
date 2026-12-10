@@ -1,0 +1,319 @@
+ Image fde-learning-operations-worker Building 
+ Image fde-learning-operations-web Building 
+ Image fde-learning-operations-migrate Building 
+ Image fde-learning-operations-api Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 2.15kB done
+#1 DONE 0.0s
+
+#2 [web internal] load build definition from Dockerfile
+#2 transferring dockerfile: 602B 0.0s done
+#2 DONE 0.1s
+
+#3 [api internal] load build definition from Dockerfile
+#3 transferring dockerfile: 437B 0.1s done
+#3 DONE 0.1s
+
+#4 [web internal] load metadata for docker.io/library/node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
+#4 DONE 2.5s
+
+#5 [worker internal] load metadata for docker.io/library/python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+#5 DONE 2.5s
+
+#6 [web internal] load .dockerignore
+#6 transferring context: 81B 0.0s done
+#6 DONE 0.0s
+
+#7 [migrate internal] load .dockerignore
+#7 transferring context: 65B 0.0s done
+#7 DONE 0.0s
+
+#8 [web internal] load build context
+#8 DONE 0.0s
+
+#9 [api internal] load build context
+#9 transferring context: 655B 0.0s done
+#9 DONE 0.0s
+
+#10 [api 1/5] FROM docker.io/library/python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+#10 resolve docker.io/library/python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 0.0s done
+#10 resolve docker.io/library/python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 0.0s done
+#10 DONE 0.0s
+
+#11 [web build 1/6] FROM docker.io/library/node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
+#11 resolve docker.io/library/node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f 0.0s done
+#11 DONE 0.0s
+
+#12 [web build 2/6] WORKDIR /srv/web
+#12 CACHED
+
+#13 [migrate 2/5] WORKDIR /srv/app
+#13 CACHED
+
+#8 [web internal] load build context
+#8 transferring context: 323B 0.0s done
+#8 DONE 0.0s
+
+#14 [worker 3/5] COPY requirements.lock.txt .
+#14 DONE 0.1s
+
+#15 [web build 3/6] COPY package*.json ./
+#15 DONE 0.1s
+
+#16 [worker 4/5] RUN pip install --no-cache-dir -r requirements.lock.txt && useradd --system --uid 10001 ops
+#16 5.669 Collecting alembic==1.20.1 (from -r requirements.lock.txt (line 1))
+#16 5.983   Downloading alembic-1.20.1-py3-none-any.whl.metadata (7.3 kB)
+#16 6.150 Collecting annotated-doc==0.0.7 (from -r requirements.lock.txt (line 2))
+#16 6.197   Downloading annotated_doc-0.0.7-py3-none-any.whl.metadata (6.4 kB)
+#16 6.394 Collecting annotated-types==0.8.0 (from -r requirements.lock.txt (line 3))
+#16 6.558   Downloading annotated_types-0.8.0-py3-none-any.whl.metadata (15 kB)
+#16 7.292 Collecting anyio==4.16.0 (from -r requirements.lock.txt (line 4))
+#16 7.392   Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+#16 7.910 Collecting click==8.5.1 (from -r requirements.lock.txt (line 5))
+#16 7.973   Downloading click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+#16 ...
+
+#17 [web build 4/6] RUN npm ci --no-audit --no-fund
+#17 ...
+
+#16 [worker 4/5] RUN pip install --no-cache-dir -r requirements.lock.txt && useradd --system --uid 10001 ops
+#16 11.12 Collecting fastapi==0.165.0 (from -r requirements.lock.txt (line 6))
+#16 11.23   Downloading fastapi-0.165.0-py3-none-any.whl.metadata (27 kB)
+#16 19.96 Collecting greenlet==3.5.6 (from -r requirements.lock.txt (line 7))
+#16 20.06   Downloading greenlet-3.5.6-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl.metadata (3.8 kB)
+#16 20.15 Collecting h11==0.16.0 (from -r requirements.lock.txt (line 8))
+#16 20.19   Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+#16 20.36 Collecting idna==3.20 (from -r requirements.lock.txt (line 9))
+#16 20.41   Downloading idna-3.20-py3-none-any.whl.metadata (7.2 kB)
+#16 20.58 Collecting Mako==1.4.3 (from -r requirements.lock.txt (line 10))
+#16 20.64   Downloading mako-1.4.3-py3-none-any.whl.metadata (2.9 kB)
+#16 21.33 Collecting MarkupSafe==3.0.4 (from -r requirements.lock.txt (line 11))
+#16 21.42   Downloading markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.7 kB)
+#16 22.31 Collecting opentelemetry-api==1.45.3 (from -r requirements.lock.txt (line 12))
+#16 22.37   Downloading opentelemetry_api-1.45.3-py3-none-any.whl.metadata (1.4 kB)
+#16 22.69 Collecting psycopg==3.3.9 (from -r requirements.lock.txt (line 13))
+#16 22.74   Downloading psycopg-3.3.9-py3-none-any.whl.metadata (4.4 kB)
+#16 29.11 Collecting psycopg-binary==3.3.9 (from -r requirements.lock.txt (line 14))
+#16 29.24   Downloading psycopg_binary-3.3.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.7 kB)
+#16 30.74 Collecting pydantic==2.14.4 (from -r requirements.lock.txt (line 15))
+#16 30.82   Downloading pydantic-2.14.4-py3-none-any.whl.metadata (143 kB)
+#16 ...
+
+#17 [web build 4/6] RUN npm ci --no-audit --no-fund
+#17 40.80 
+#17 40.80 added 28 packages in 39s
+#17 40.81 npm notice
+#17 40.81 npm notice New major version of npm available! 11.21.3 -> 12.2.3
+#17 40.81 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+#17 40.81 npm notice To update run: npm install -g npm@12.2.3
+#17 40.81 npm notice
+#17 DONE 41.5s
+
+#16 [worker 4/5] RUN pip install --no-cache-dir -r requirements.lock.txt && useradd --system --uid 10001 ops
+#16 ...
+
+#18 [web build 5/6] COPY . .
+#18 DONE 0.2s
+
+#16 [worker 4/5] RUN pip install --no-cache-dir -r requirements.lock.txt && useradd --system --uid 10001 ops
+#16 ...
+
+#19 [web build 6/6] RUN npm run build && npm prune --omit=dev
+#19 0.879 
+#19 0.879 > fde-learning-operations-p00@0.1.0 build
+#19 0.879 > next build
+#19 0.879 
+#19 1.724 Γû▓ Next.js 16.4.6 (Turbopack)
+#19 1.780 Γ£ô Running next.config took 55ms
+#19 1.960 
+#19 2.018   Creating an optimized production build ...
+#19 ...
+
+#16 [worker 4/5] RUN pip install --no-cache-dir -r requirements.lock.txt && useradd --system --uid 10001 ops
+#16 42.15 Collecting pydantic_core==2.50.5 (from -r requirements.lock.txt (line 16))
+#16 42.21   Downloading pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (6.6 kB)
+#16 46.63 Collecting SQLAlchemy==2.1.9 (from -r requirements.lock.txt (line 17))
+#16 46.69   Downloading sqlalchemy-2.1.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (9.7 kB)
+#16 47.11 Collecting starlette==1.10.0 (from -r requirements.lock.txt (line 18))
+#16 47.18   Downloading starlette-1.10.0-py3-none-any.whl.metadata (6.6 kB)
+#16 47.33 Collecting typing-inspection==0.4.5 (from -r requirements.lock.txt (line 19))
+#16 47.40   Downloading typing_inspection-0.4.5-py3-none-any.whl.metadata (2.6 kB)
+#16 47.61 Collecting typing_extensions==4.16.0 (from -r requirements.lock.txt (line 20))
+#16 47.74   Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+#16 48.31 Collecting uvicorn==0.55.0 (from -r requirements.lock.txt (line 21))
+#16 48.38   Downloading uvicorn-0.55.0-py3-none-any.whl.metadata (6.8 kB)
+#16 48.85 Downloading alembic-1.20.1-py3-none-any.whl (270 kB)
+#16 49.50 Downloading annotated_doc-0.0.7-py3-none-any.whl (5.3 kB)
+#16 49.56 Downloading annotated_types-0.8.0-py3-none-any.whl (13 kB)
+#16 49.64 Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+#16 49.95 Downloading click-8.5.1-py3-none-any.whl (126 kB)
+#16 50.20 Downloading fastapi-0.165.0-py3-none-any.whl (159 kB)
+#16 50.48 Downloading greenlet-3.5.6-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl (621 kB)
+#16 51.20    ΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöü 621.4/621.4 kB 989.2 kB/s eta 0:00:00
+#16 51.26 Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+#16 51.33 Downloading idna-3.20-py3-none-any.whl (69 kB)
+#16 51.47 Downloading mako-1.4.3-py3-none-any.whl (80 kB)
+#16 51.57 Downloading markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (22 kB)
+#16 51.64 Downloading opentelemetry_api-1.45.3-py3-none-any.whl (60 kB)
+#16 51.74 Downloading psycopg-3.3.9-py3-none-any.whl (219 kB)
+#16 52.02 Downloading psycopg_binary-3.3.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (3.9 MB)
+#16 54.58    ΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöü 3.9/3.9 MB 1.6 MB/s eta 0:00:00
+#16 54.64 Downloading pydantic-2.14.4-py3-none-any.whl (494 kB)
+#16 ...
+
+#19 [web build 6/6] RUN npm run build && npm prune --omit=dev
+#19 13.25 Γ£ô Compiled successfully in 11.2s
+#19 13.27   Running TypeScript ...
+#19 ...
+
+#16 [worker 4/5] RUN pip install --no-cache-dir -r requirements.lock.txt && useradd --system --uid 10001 ops
+#16 55.03 Downloading pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (2.3 MB)
+#16 56.34    ΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöü 2.3/2.3 MB 1.8 MB/s eta 0:00:00
+#16 56.39 Downloading sqlalchemy-2.1.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (4.7 MB)
+#16 58.54    ΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöüΓöü 4.7/4.7 MB 2.2 MB/s eta 0:00:00
+#16 58.59 Downloading starlette-1.10.0-py3-none-any.whl (80 kB)
+#16 58.66 Downloading typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+#16 58.73 Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+#16 59.06 Downloading uvicorn-0.55.0-py3-none-any.whl (87 kB)
+#16 59.47 Installing collected packages: typing_extensions, psycopg-binary, MarkupSafe, idna, h11, greenlet, click, annotated-types, annotated-doc, uvicorn, typing-inspection, SQLAlchemy, pydantic_core, psycopg, opentelemetry-api, Mako, anyio, starlette, pydantic, alembic, fastapi
+#16 ...
+
+#19 [web build 6/6] RUN npm run build && npm prune --omit=dev
+#19 22.04   Finished TypeScript in 8.8s ...
+#19 22.08   Collecting page data using 4 workers ...
+#19 23.80   Generating static pages using 4 workers (0/2) ...
+#19 24.87 Γ£ô Generating static pages using 4 workers (2/2) in 1074ms
+#19 24.90   Finalizing page optimization ...
+#19 24.94 
+#19 24.95 Route (app)
+#19 24.95 Γöî ╞Æ /
+#19 24.95 Γöö Γùï /_not-found
+#19 24.95 
+#19 24.95 
+#19 24.95 Γùï  (Static)   prerendered as static content
+#19 24.95 ╞Æ  (Dynamic)  server-rendered on demand
+#19 24.95 
+#19 ...
+
+#16 [worker 4/5] RUN pip install --no-cache-dir -r requirements.lock.txt && useradd --system --uid 10001 ops
+#16 69.34 Successfully installed Mako-1.4.3 MarkupSafe-3.0.4 SQLAlchemy-2.1.9 alembic-1.20.1 annotated-doc-0.0.7 annotated-types-0.8.0 anyio-4.16.0 click-8.5.1 fastapi-0.165.0 greenlet-3.5.6 h11-0.16.0 idna-3.20 opentelemetry-api-1.45.3 psycopg-3.3.9 psycopg-binary-3.3.9 pydantic-2.14.4 pydantic_core-2.50.5 starlette-1.10.0 typing-inspection-0.4.5 typing_extensions-4.16.0 uvicorn-0.55.0
+#16 69.34 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+#16 69.99 
+#16 69.99 [notice] A new release of pip is available: 25.0.1 -> 26.3.1
+#16 69.99 [notice] To update, run: pip install --upgrade pip
+#16 ...
+
+#19 [web build 6/6] RUN npm run build && npm prune --omit=dev
+#19 28.49 
+#19 28.49 removed 6 packages, and audited 23 packages in 3s
+#19 28.49 
+#19 28.49 6 packages are looking for funding
+#19 28.50   run `npm fund` for details
+#19 28.50 
+#19 28.50 found 0 vulnerabilities
+#19 DONE 28.9s
+
+#16 [worker 4/5] RUN pip install --no-cache-dir -r requirements.lock.txt && useradd --system --uid 10001 ops
+#16 71.08 useradd warning: ops's uid 10001 is greater than SYS_UID_MAX 999
+#16 DONE 71.2s
+
+#20 [worker 5/5] COPY . .
+#20 DONE 0.2s
+
+#21 [api] exporting to image
+#21 exporting layers
+#21 exporting layers 5.1s done
+#21 exporting manifest sha256:11318348b8f57702e042fc8816825647c95fc9a82c5795941f5f04e6931fb5e6 0.1s done
+#21 exporting config sha256:a4ed0ca919c26e6baf664b9b1560ccaa3b1ecfd2078dbaa727672cdbdcfc4d66 0.0s done
+#21 exporting attestation manifest sha256:d3c564816568e5da6847f87e4d7094582af8aacb5e598a5ea6cd2c2ab02c3ecb 0.1s done
+#21 exporting manifest list sha256:be0f8dbcffac8dfd7cf9ca4ffb8b1d3317509ff9aff2d9f32b5220e9bc632332
+#21 exporting manifest list sha256:be0f8dbcffac8dfd7cf9ca4ffb8b1d3317509ff9aff2d9f32b5220e9bc632332 0.1s done
+#21 naming to docker.io/library/fde-learning-operations-api:latest 0.0s done
+#21 unpacking to docker.io/library/fde-learning-operations-api:latest
+#21 ...
+
+#22 [web stage-1 3/3] COPY --from=build --chown=node:node /srv/web/ ./
+#22 ...
+
+#21 [api] exporting to image
+#21 unpacking to docker.io/library/fde-learning-operations-api:latest 2.5s done
+#21 DONE 8.0s
+
+#23 [migrate] exporting to image
+#23 exporting layers 5.1s done
+#23 exporting manifest sha256:04aec13f86220ab5d7b7f8cc27cb9507a42bb1e62b3dd7397c46c044083b9191 0.1s done
+#23 exporting config sha256:3236f9e11db8d05b38961981e5cec60068f20340ab358c84e49fb65abb85fd3f 0.0s done
+#23 exporting attestation manifest sha256:93914e72e9c3a59c542f06f49362e7e7bd5e02bd3306ce7900f6c799e0cadbf1 0.1s done
+#23 exporting manifest list sha256:4af07d2b0681ca5ea83dd252c1b5edbbb6a330fc34673ada3cd6415818c87bdf 0.1s done
+#23 naming to docker.io/library/fde-learning-operations-migrate:latest 0.0s done
+#23 unpacking to docker.io/library/fde-learning-operations-migrate:latest 2.5s done
+#23 DONE 8.0s
+
+#24 [worker] exporting to image
+#24 exporting layers 5.1s done
+#24 exporting manifest sha256:0840fca20095f358fe2ba005f32809f97f4b25d716905224b0291b7eb698d5c7 0.0s done
+#24 exporting config sha256:99368ac9e908880d1ca936379ebaf7b5118265d8eb8caf11ee15c8acefb15898 0.0s done
+#24 exporting attestation manifest sha256:01ca66890a1c3cb268a4acd7038ab2b5f4c2e47219b63acab03532197fae5a75 0.1s done
+#24 exporting manifest list sha256:ca1010c42bdff452732361220960f23ca38d3f22c3190b8aa785c349c7882eb2 0.0s done
+#24 naming to docker.io/library/fde-learning-operations-worker:latest 0.0s done
+#24 unpacking to docker.io/library/fde-learning-operations-worker:latest 2.5s done
+#24 DONE 8.0s
+
+#22 [web stage-1 3/3] COPY --from=build --chown=node:node /srv/web/ ./
+#22 ...
+
+#25 [migrate] resolving provenance for metadata file
+#25 DONE 0.2s
+
+#26 [api] resolving provenance for metadata file
+#26 DONE 0.2s
+
+#27 [worker] resolving provenance for metadata file
+#27 DONE 0.1s
+
+#22 [web stage-1 3/3] COPY --from=build --chown=node:node /srv/web/ ./
+#22 DONE 4.5s
+
+#28 [web] exporting to image
+#28 exporting layers
+#28 exporting layers 21.7s done
+#28 exporting manifest sha256:eed886ef34fb80243c4ffda9a132d5624f22e737252617be646642bda7eb008d 0.0s done
+#28 exporting config sha256:4b43b4d7907a234a52e05d6989bcafb0b949f34ff6463476bcea83d791fc8a57 0.0s done
+#28 exporting attestation manifest sha256:79ac755b8e951720f140009ff2e75df1a31049647b99820607a06da54d80ead0 0.0s done
+#28 exporting manifest list sha256:4068df9cff650a1445b658e72806dd2840fd366806d70caa00eb5807f92c4c91 0.0s done
+#28 naming to docker.io/library/fde-learning-operations-web:latest done
+#28 unpacking to docker.io/library/fde-learning-operations-web:latest
+#28 unpacking to docker.io/library/fde-learning-operations-web:latest 9.9s done
+#28 DONE 31.8s
+
+#29 [web] resolving provenance for metadata file
+#29 DONE 0.1s
+ Image fde-learning-operations-migrate Built 
+ Image fde-learning-operations-web Built 
+ Image fde-learning-operations-worker Built 
+ Image fde-learning-operations-api Built 
+exit code: 0
+ Container fde-learning-operations-db-1 Running 
+ Container fde-learning-operations-migrate-1 Recreate 
+ Container fde-learning-operations-migrate-1 Recreated 
+ Container fde-learning-operations-worker-1 Recreate 
+ Container fde-learning-operations-api-1 Recreate 
+ Container fde-learning-operations-api-1 Recreated 
+ Container fde-learning-operations-web-1 Recreate 
+ Container fde-learning-operations-worker-1 Recreated 
+ Container fde-learning-operations-web-1 Recreated 
+ Container fde-learning-operations-db-1 Waiting 
+ Container fde-learning-operations-db-1 Healthy 
+ Container fde-learning-operations-migrate-1 Starting 
+ Container fde-learning-operations-migrate-1 Started 
+ Container fde-learning-operations-migrate-1 Waiting 
+ Container fde-learning-operations-migrate-1 Exited 
+ Container fde-learning-operations-api-1 Starting 
+ Container fde-learning-operations-worker-1 Starting 
+ Container fde-learning-operations-api-1 Started 
+ Container fde-learning-operations-api-1 Waiting 
+ Container fde-learning-operations-worker-1 Started 
+ Container fde-learning-operations-api-1 Healthy 
+ Container fde-learning-operations-web-1 Starting 
+ Container fde-learning-operations-web-1 Started 
+Note: base images reused by pinned digest; all install and build steps re-executed.
