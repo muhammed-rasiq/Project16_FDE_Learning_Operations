@@ -1,0 +1,2022 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+backend/
+  app/
+    __init__.py
+    db.py
+    main.py
+    seed.py
+    settings.py
+    worker.py
+  migrations/
+    versions/
+      0001_p00.py
+    env.py
+    script.py.mako
+  tests/
+    test_foundation.py
+  .dockerignore
+  alembic.ini
+  Dockerfile
+  requirements.lock.txt
+  requirements.txt
+docs/
+  Customer_Validation_Queue/
+    00_Consolidated_Customer_Agenda.md
+    README.md
+  gap-analysis/
+    evidence/
+      README.md
+    FINAL_STAGE_RECONCILIATION.md
+    GAP_REGISTER.csv
+    README.md
+  ARCHITECTURE.md
+scripts/
+  smoke.py
+web/
+  app/
+    layout.tsx
+    page.tsx
+    styles.css
+  .dockerignore
+  Dockerfile
+  next-env.d.ts
+  package-lock.json
+  package.json
+  tsconfig.json
+.env.example
+.gitignore
+compose.yaml
+README.md
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="backend/app/__init__.py">
+
+</file>
+
+<file path="backend/app/db.py">
+from sqlalchemy import URL, create_engine
+
+from app.settings import Settings
+
+
+settings = Settings.from_environment()
+url = URL.create(
+    "postgresql+psycopg",
+    username=settings.database_user,
+    password=settings.database_password,
+    host=settings.database_host,
+    port=settings.database_port,
+    database=settings.database_name,
+)
+engine = create_engine(url, pool_pre_ping=True, hide_parameters=True, connect_args={"connect_timeout": 3})
+</file>
+
+<file path="backend/app/main.py">
+import json
+import logging
+from time import perf_counter
+from uuid import uuid4
+
+from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.db import engine, settings
+
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+log = logging.getLogger("operations")
+app = FastAPI(title="FDE Learning Operations P00", version="0.1.0")
+
+
+@app.middleware("http")
+async def correlation(request, call_next):
+    identifier = str(uuid4())
+    started = perf_counter()
+    response = await call_next(request)
+    response.headers["X-Correlation-ID"] = identifier
+    response.headers["Cache-Control"] = "no-store"
+    route = request.scope.get("route")
+    log.info(json.dumps({"event": "http_request", "correlation_id": identifier,
+                         "route": getattr(route, "path", "unmatched"),
+                         "status": response.status_code,
+                         "elapsed_ms": round((perf_counter() - started) * 1000)}))
+    return response
+
+
+@app.get("/health/live")
+def live():
+    return {"status": "alive"}
+
+
+@app.get("/health/ready")
+def ready():
+    try:
+        with engine.connect() as connection:
+            revision = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
+        if revision == "0001_fde_foundation":
+            return {"status": "ready", "schema_revision": revision}
+    except SQLAlchemyError:
+        pass
+    return JSONResponse({"status": "unavailable", "code": "SCHEMA_OR_DATABASE_UNAVAILABLE"}, status_code=503)
+
+
+@app.get("/api/v1/foundation/summary")
+def summary():
+    try:
+        with engine.connect() as connection:
+            revision = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
+            if revision != "0001_fde_foundation":
+                return JSONResponse({"error": {"code": "SCHEMA_UNAVAILABLE"}}, status_code=503)
+            samples = connection.execute(text(
+                "SELECT id,label FROM foundation_sample ORDER BY id"
+            )).mappings().all()
+            worker = connection.execute(text(
+                "SELECT last_seen_at, now()-last_seen_at < interval '30 seconds' AS recent "
+                "FROM worker_heartbeat WHERE worker_id='main'"
+            )).mappings().one_or_none()
+            probe = connection.execute(text(
+                "SELECT state,completed_at FROM probe_job WHERE id='initial-probe'"
+            )).mappings().one_or_none()
+            return {
+                "mode": settings.mode,
+                "schema_revision": revision,
+                "samples": [dict(row) for row in samples],
+                "worker": {
+                    "state": "waiting" if worker is None else ("active" if worker["recent"] else "stale"),
+                    "last_seen_at": worker["last_seen_at"].isoformat() if worker else None,
+                },
+                "probe": {
+                    "state": probe["state"] if probe else "unseeded",
+                    "completed_at": probe["completed_at"].isoformat() if probe and probe["completed_at"] else None,
+                },
+            }
+    except SQLAlchemyError:
+        return JSONResponse({"error": {"code": "DATABASE_OR_SCHEMA_UNAVAILABLE"}}, status_code=503)
+</file>
+
+<file path="backend/app/seed.py">
+from sqlalchemy import text
+
+from app.db import engine
+
+
+def seed():
+    with engine.begin() as connection:
+        connection.execute(text(
+            "INSERT INTO foundation_sample(id,label) VALUES "
+            "('brief','Share a short project update'), "
+            "('help','Ask a peer for help'), "
+            "('practice','Apply a lesson on another project') "
+            "ON CONFLICT (id) DO NOTHING"
+        ))
+        connection.execute(text(
+            "INSERT INTO probe_job(id,idempotency_key,state) "
+            "VALUES ('initial-probe','p00-seed-v1','queued') ON CONFLICT (idempotency_key) DO NOTHING"
+        ))
+
+
+if __name__ == "__main__":
+    seed()
+</file>
+
+<file path="backend/app/settings.py">
+from dataclasses import dataclass
+import os
+
+
+@dataclass(frozen=True)
+class Settings:
+    mode: str
+    database_host: str
+    database_port: int
+    database_name: str
+    database_user: str
+    database_password: str
+
+    @classmethod
+    def from_environment(cls):
+        mode = os.getenv("FDE_MODE", "local-synthetic")
+        if mode != "local-synthetic":
+            raise ValueError("This Phase 0 baseline accepts only local-synthetic mode")
+
+        def required(key: str) -> str:
+            value = os.getenv(key, "").strip()
+            if not value:
+                raise ValueError(f"{key} is required")
+            return value
+
+        port = int(os.getenv("PGPORT", "5432"))
+        if not 0 < port <= 65535:
+            raise ValueError("PGPORT is outside the valid range")
+        host = os.getenv("PGHOST", "127.0.0.1")
+        if host not in {"127.0.0.1", "localhost", "::1", "db"}:
+            raise ValueError("P00 PostgreSQL must be on localhost or the Compose db service")
+        return cls(mode, host, port, required("PGDATABASE"), required("PGUSER"), required("PGPASSWORD"))
+</file>
+
+<file path="backend/app/worker.py">
+import argparse
+import json
+import logging
+from time import sleep
+
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.db import engine
+
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+
+
+def tick():
+    with engine.begin() as connection:
+        # The probe has no external side effect. Its claim and completion share a transaction.
+        probe = connection.execute(text(
+            "SELECT id FROM probe_job WHERE state='queued' ORDER BY id "
+            "LIMIT 1 FOR UPDATE SKIP LOCKED"
+        )).scalar_one_or_none()
+        if probe:
+            connection.execute(text(
+                "UPDATE probe_job SET state='succeeded', completed_at=now() WHERE id=:id"
+            ), {"id": probe})
+        connection.execute(text(
+            "INSERT INTO worker_heartbeat(worker_id,last_seen_at) VALUES ('main',now()) "
+            "ON CONFLICT (worker_id) DO UPDATE SET last_seen_at=EXCLUDED.last_seen_at"
+        ))
+    if probe:
+        logging.info(json.dumps({"event": "probe_completed", "probe_id": probe}))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--once", action="store_true")
+    args = parser.parse_args()
+    while True:
+        try:
+            tick()
+        except SQLAlchemyError:
+            logging.error(json.dumps({"event": "worker_database_unavailable"}))
+            if args.once:
+                return 1
+        if args.once:
+            return 0
+        sleep(5)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+</file>
+
+<file path="backend/migrations/versions/0001_p00.py">
+"""FDE Learning Operations P00 synthetic foundation."""
+from alembic import op
+import sqlalchemy as sa
+
+revision = "0001_fde_foundation"
+down_revision = None
+branch_labels = None
+depends_on = None
+
+
+def upgrade():
+    op.create_table(
+        "foundation_sample",
+        sa.Column("id", sa.Text(), primary_key=True),
+        sa.Column("label", sa.Text(), nullable=False, unique=True),
+    )
+    op.create_table(
+        "probe_job",
+        sa.Column("id", sa.Text(), primary_key=True),
+        sa.Column("idempotency_key", sa.Text(), nullable=False, unique=True),
+        sa.Column("state", sa.Text(), nullable=False),
+        sa.Column("completed_at", sa.DateTime(timezone=True)),
+        sa.CheckConstraint(
+            "(state='queued' AND completed_at IS NULL) OR "
+            "(state='succeeded' AND completed_at IS NOT NULL)",
+            name="ck_probe_job_state",
+        ),
+    )
+    op.create_table(
+        "worker_heartbeat",
+        sa.Column("worker_id", sa.Text(), primary_key=True),
+        sa.Column("last_seen_at", sa.DateTime(timezone=True), nullable=False),
+    )
+
+
+def downgrade():
+    for table in ("worker_heartbeat", "probe_job", "foundation_sample"):
+        op.drop_table(table)
+</file>
+
+<file path="backend/migrations/env.py">
+from alembic import context
+
+from app.db import engine
+
+if context.is_offline_mode():
+    context.configure(url=engine.url, literal_binds=True, dialect_opts={"paramstyle": "named"})
+    with context.begin_transaction():
+        context.run_migrations()
+else:
+    with engine.connect() as connection:
+        context.configure(connection=connection)
+        with context.begin_transaction():
+            context.run_migrations()
+</file>
+
+<file path="backend/migrations/script.py.mako">
+""" ${message} """
+from alembic import op
+import sqlalchemy as sa
+
+revision = ${repr(up_revision)}
+down_revision = ${repr(down_revision)}
+branch_labels = ${repr(branch_labels)}
+depends_on = ${repr(depends_on)}
+
+
+def upgrade():
+    ${upgrades if upgrades else "pass"}
+
+
+def downgrade():
+    ${downgrades if downgrades else "pass"}
+</file>
+
+<file path="backend/tests/test_foundation.py">
+"""Run against a migrated local-synthetic PostgreSQL database."""
+import os
+import unittest
+from unittest.mock import patch
+
+from sqlalchemy import text
+
+from app.db import engine
+from app.main import ready, summary
+from app.seed import seed
+from app.settings import Settings
+from app.worker import tick
+
+
+class SettingsTest(unittest.TestCase):
+    def test_live_mode_or_remote_host_denied(self):
+        for change in ({"FDE_MODE": "production"}, {"PGHOST": "example.invalid"}):
+            with self.subTest(change=change), patch.dict(os.environ, change):
+                with self.assertRaises(ValueError):
+                    Settings.from_environment()
+
+    def test_missing_credentials_denied(self):
+        with patch.dict(os.environ, {"PGPASSWORD": ""}):
+            with self.assertRaisesRegex(ValueError, "PGPASSWORD is required"):
+                Settings.from_environment()
+
+
+class FoundationTest(unittest.TestCase):
+    def test_migration_and_seed_replay(self):
+        self.assertEqual(ready()["schema_revision"], "0001_fde_foundation")
+        seed()
+        seed()
+        self.assertEqual([s["id"] for s in summary()["samples"]], ["brief", "help", "practice"])
+
+    def test_duplicate_probe_attempt_preserves_completion(self):
+        seed()
+        tick()
+        with engine.connect() as c:
+            before = c.execute(text("SELECT completed_at FROM probe_job")).scalar_one()
+        tick()
+        seed()
+        data = summary()
+        self.assertEqual(data["probe"]["state"], "succeeded")
+        self.assertEqual(data["worker"]["state"], "active")
+        with engine.connect() as c:
+            self.assertEqual(c.execute(text("SELECT completed_at FROM probe_job")).scalar_one(), before)
+</file>
+
+<file path="backend/.dockerignore">
+__pycache__/
+.venv/
+.env
+</file>
+
+<file path="backend/alembic.ini">
+[alembic]
+script_location = %(here)s/migrations
+prepend_sys_path = .
+</file>
+
+<file path="backend/Dockerfile">
+FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /srv/app
+COPY requirements.lock.txt .
+RUN pip install --no-cache-dir -r requirements.lock.txt && useradd --system --uid 10001 ops
+COPY . .
+USER ops
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+</file>
+
+<file path="backend/requirements.lock.txt">
+alembic==1.20.1
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+click==8.5.1
+fastapi==0.165.0
+greenlet==3.5.6
+h11==0.16.0
+idna==3.20
+Mako==1.4.3
+MarkupSafe==3.0.4
+opentelemetry-api==1.45.3
+psycopg==3.3.9
+psycopg-binary==3.3.9
+pydantic==2.14.4
+pydantic_core==2.50.5
+SQLAlchemy==2.1.9
+starlette==1.10.0
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+uvicorn==0.55.0
+</file>
+
+<file path="backend/requirements.txt">
+fastapi==0.165.0
+uvicorn==0.55.0
+SQLAlchemy==2.1.9
+alembic==1.20.1
+psycopg[binary]==3.3.9
+</file>
+
+<file path="docs/Customer_Validation_Queue/00_Consolidated_Customer_Agenda.md">
+# Consolidated Customer Validation Agenda
+
+Project: [fill project name]  
+Maintained by: [business analyst/product lead]  
+Validation milestone: [existing approved customer gate or date; leave unapproved items open]
+
+Only list unresolved actionable customer questions here. Preserve resolved decisions and full history in their phase files and approved decision register.
+
+| CQ-ID | Discovered phase | Responsible business function | Decision required | Current **approved** fallback (source) | Business impact | Acceptance/release dependency | Status | Phase-file link |
+|---|---|---|---|---|---|---|---|---|
+
+## Customer review decisions
+
+After an authorized customer discussion, link recorded answers to their stable CQ IDs, identify the accountable decision owner and effective date, update affected source docs through change control, and list regression/acceptance actions.
+
+**Reminder:** Do not let this agenda become an extra routine phase gate. Mandatory policy/security/production approvals cannot be waived.
+</file>
+
+<file path="docs/Customer_Validation_Queue/README.md">
+# Customer Validation Queue — phase-wise business clarifications
+
+Purpose: collect and consolidate unanswered **customer-specific business-policy or access questions** without changing the approved development plan. This folder is not the technical/UI/UX `docs/gap-analysis/` folder.
+
+## Daily use
+
+1. When a genuine question is discovered in a phase, create `Pxx_Business_Questions.md` from `templates/CUSTOMER_PHASE_QUESTIONS_TEMPLATE.md` using the **actual phase label**. Do not create empty files.
+2. Add one record per question with stable `CQ-Pxx-###` ID, evidence, business owner, approved fallback citation or `NONE`, impact, affected capability, classification and disposition.
+3. Update `00_Consolidated_Customer_Agenda.md` as an index of open questions. Deduplicate across phases and cross-reference technical gaps if relevant.
+4. `SAFE_TO_DEFER` means a pre-approved fallback allows unaffected implementation. `AFFECTED_WORK_DEFERRED` means only the affected path is deferred; `MANDATORY_GATE` means required authorization/acceptance must not be bypassed.
+5. Customer validation is consolidated at the **appropriate business milestone**, before any dependent UAT or release, not automatically only at the last development phase. Capture owner sign-offs and impacted tests before adopting policy changes.
+
+No open question authorizes new features, architecture changes or new phases. Protect documented in-phase acceptance and critical security/data-integrity controls.
+</file>
+
+<file path="docs/gap-analysis/evidence/README.md">
+# Sanitized evidence
+
+Attach actual UI screenshots, test logs, acceptance refs and Github links relevant to a registered gap. Exclude customer secrets, confidential data and generated screenshots falsely labelled as running application evidence.
+</file>
+
+<file path="docs/gap-analysis/FINAL_STAGE_RECONCILIATION.md">
+# Final-Stage Gap Analysis and Correction Decision
+
+**Status:** NOT YET REVIEWED  
+**Project:** <project>  
+**Actual final implementation stage / GitHub authority:** <stage name and URL; do not assume a phase number>  
+**Final tested commit / Repomix checksum:** <exact values>  
+**Review owner and date:** <name / date>
+
+> This document is an assessment record, not permission to alter code. Complete the final approved implementation stage before proposing a subsequent correction package.
+
+## Scope verification
+
+- Approved functional and UI requirements delivered and tested: <links/results>
+- Open blocking defects / safety concerns: <must already be resolved or explicitly blocked; never defer>
+- Outstanding non-blocking gap register entries: <IDs>
+
+## Consolidated gap disposition
+
+| Gap ID | User / business impact | Observed evidence | Duplicate or already delivered? | Proposed disposition | Effort / risk | Owner decision |
+|---|---|---|---|---|---|---|
+| <ID> | <value> | <URL/commit> | <YES/NO> | <CLOSE / DEFER / PROPOSE CORRECTION> | <evidence-based> | <PENDING> |
+
+## Optional post-final-stage correction proposal
+
+- Business outcome and approved scope: <bounded description>
+- Excluded items: <explicit>
+- Architecture, data model, API and authorization impacts: <assessed; default NONE>
+- Implementation owner / review authority: <names>
+- Acceptance checks and regression: <identifiers and evidence>
+- Authorization GitHub discussion / decision: <explicit signed-off link>
+- **No implementation until approved. No default new numbered phase.**
+</file>
+
+<file path="docs/gap-analysis/GAP_REGISTER.csv">
+gap_id,project,observed_phase,observed_date,repository,tested_commit,repomix_hash,phase_post_url,role_or_user_journey,actual_observation,expected_or_desired_outcome,approved_requirement_or_phase,classification,business_impact,architecture_or_security_impact,evidence_ref,decision_now,final_stage_candidate,owner,status,approval_ref
+</file>
+
+<file path="docs/gap-analysis/README.md">
+# Gap Analysis — Continuous Recording, Deferred Correction
+
+**STATUS: TRACKING ONLY — THIS FOLDER DOES NOT AUTHORIZE SCOPE, CODE, UI, ARCHITECTURE OR PHASE CHANGES.**
+
+This directory exists from project setup or the next active phase and is maintained through **every phase**. Its purpose is to collect non-blocking UI/UX, reporting and product-improvement observations in one place without interrupting approved phase execution.
+
+During each phase:
+
+1. Review approved requirements, phase contract, latest tested commit/Repomix and real runtime evidence.
+2. Add a unique, evidence-linked gap to `GAP_REGISTER.csv` when new optional improvement is found; link duplicates rather than re-entering.
+3. **Do not implement deferred items or move them into the current phase.** Finish the current phase on its originally approved scope and validation.
+4. List new/updated gap IDs or `NO_NEW_NONBLOCKING_GAPS` in the phase completion comment.
+
+**Exceptions:** Current-phase acceptance defects **must** be fixed and tested within the phase; security/data-integrity failures require immediate escalation and remediation. Do not disguise them as future enhancements. Approved later-phase features stay in their original phases. Real architecture/scope dependency must go through explicit owner change control.
+
+At the project's **actual final implementation stage**, use `FINAL_STAGE_RECONCILIATION.md` to prioritize open non-blocking gaps. Any correction work is performed **after** that stage and only under a separate, approved scope and validation plan. No fixed phase number is assumed.
+
+Keep evidence sanitized and shareable; do not copy secrets, customer private data or complete ChatGPT transcripts into public repositories.
+</file>
+
+<file path="docs/ARCHITECTURE.md">
+# Project 16 · P00 architecture record
+
+- **ADR-001 · One application stack.** Next.js and TypeScript render the P00 workspace from FastAPI. PostgreSQL is authoritative. SQLAlchemy owns connections and Alembic owns migrations. Python and npm package versions are locked. API and web publish on loopback only in the Compose profile.
+- **ADR-002 · Local synthetic boundary.** Application settings accept exactly local-synthetic mode and restricted database hosts. Production identity and organizational grants start at P01. Use the supplied local rehearsal only with the synthetic fixtures.
+- **ADR-003 · Durable probe.** One startup probe uses a unique idempotency key. Claim and completion commit atomically in PostgreSQL. Worker heartbeat and probe state are read from the datastore. Real learning jobs and all external side effects are outside P00.
+- **ADR-004 · Role-task evolution.** The shell displays running status and contextual synthetic scenario labels, with explicit unavailable and unseeded states. Domain modules come from their phase feeders. The current source has no future-module placeholders.
+- **ADR-005 · Operations.** Database or schema failure returns a redacted 503. Structured request logs include correlation ID, route, status and latency. The two RealRails repository starter registers are installed.
+</file>
+
+<file path="scripts/smoke.py">
+"""Verify the running API and server-rendered local foundation."""
+import argparse
+import json
+from urllib.error import HTTPError
+from urllib.request import urlopen
+from uuid import UUID
+
+
+def read(url):
+    with urlopen(url, timeout=8) as result:
+        return result.read(), result.headers
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--api", default="http://127.0.0.1:8000")
+    parser.add_argument("--web", default="http://127.0.0.1:3000")
+    args = parser.parse_args()
+    raw, headers = read(args.api + "/health/live")
+    UUID(headers["X-Correlation-ID"])
+    assert json.loads(raw) == {"status": "alive"}
+    raw, _ = read(args.api + "/health/ready")
+    assert json.loads(raw) == {"status": "ready", "schema_revision": "0001_fde_foundation"}
+    raw, _ = read(args.api + "/api/v1/foundation/summary")
+    data = json.loads(raw)
+    assert data["mode"] == "local-synthetic"
+    assert [row["id"] for row in data["samples"]] == ["brief", "help", "practice"]
+    assert data["worker"]["state"] == "active"
+    assert data["probe"]["state"] == "succeeded" and data["probe"]["completed_at"]
+    page, _ = read(args.web + "/")
+    for marker in (b"Learning workspace", b"Ask a peer for help", b"0001_fde_foundation", b"succeeded"):
+        assert marker in page, marker
+    try:
+        read(args.api + "/api/v1/unknown")
+    except HTTPError as error:
+        assert error.code == 404
+    else:
+        raise AssertionError("Unknown route did not return 404")
+    print("PASS: liveness, readiness, correlation, DB summary, durable probe, SSR and unknown route")
+
+
+if __name__ == "__main__":
+    main()
+</file>
+
+<file path="web/app/layout.tsx">
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import "./styles.css";
+
+export const metadata: Metadata = { title: "FDE Learning Operations", description: "Local synthetic Phase 0 workspace" };
+
+export default function Layout({ children }: { children: ReactNode }) {
+  return <html lang="en"><body>
+    <header><strong>FDE Learning Operations</strong><span>Phase 0 · Local synthetic</span></header>
+    {children}
+  </body></html>;
+}
+</file>
+
+<file path="web/app/page.tsx">
+export const dynamic = "force-dynamic";
+
+type Summary = {
+  mode: string;
+  schema_revision: string;
+  worker: { state: "waiting" | "active" | "stale"; last_seen_at: string | null };
+  probe: { state: "queued" | "succeeded" | "unseeded"; completed_at: string | null };
+  samples: { id: string; label: string }[];
+};
+
+async function loadSummary(): Promise<Summary | null> {
+  try {
+    const origin = process.env.FDE_API_ORIGIN ?? "http://127.0.0.1:8000";
+    const response = await fetch(new URL("/api/v1/foundation/summary", origin), {
+      cache: "no-store", signal: AbortSignal.timeout(3500)
+    });
+    return response.ok ? await response.json() as Summary : null;
+  } catch {
+    return null;
+  }
+}
+
+export default async function Page() {
+  const summary = await loadSummary();
+  return <main>
+    <h1>Learning workspace</h1>
+    <p className="intro">Inspect runtime health and the synthetic learning scenarios.</p>
+    {summary ? <>
+      <section aria-labelledby="runtime">
+        <h2 id="runtime">Runtime status</h2>
+        <dl>
+          <div><dt>Database revision</dt><dd><code>{summary.schema_revision}</code></dd></div>
+          <div><dt>Worker heartbeat</dt><dd>{summary.worker.state}</dd></div>
+          <div><dt>Durable probe</dt><dd>{summary.probe.state}</dd></div>
+        </dl>
+      </section>
+      <section aria-labelledby="samples">
+        <h2 id="samples">Synthetic scenarios ({summary.samples.length})</h2>
+        {summary.samples.length > 0 ? <ul>{summary.samples.map(sample =>
+          <li key={sample.id}>{sample.label}</li>)}</ul> : <p>No synthetic scenarios have been seeded.</p>}
+      </section>
+    </> : <p className="notice" role="status">Runtime data is unavailable. Check API readiness and refresh.</p>}
+  </main>;
+}
+</file>
+
+<file path="web/app/styles.css">
+:root { color-scheme: light; --ink: #14233a; --nav: #132e4a; --surface: #fff; --line: #d5e0ea; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6fa; color: var(--ink); font: 1rem/1.55 system-ui, sans-serif; }
+header { color: white; background: var(--nav); padding: 1rem max(1rem, calc((100% - 62rem) / 2)); display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1rem; }
+header span { color: #dbe7f4; }
+main { max-width: 64rem; margin: auto; padding: clamp(1rem, 4vw, 2.5rem) 1rem; }
+h1, h2 { line-height: 1.2; }
+h1 { margin-bottom: .4rem; }
+.intro { margin-top: 0; color: #475569; }
+section { background: var(--surface); border: 1px solid var(--line); border-radius: .85rem; padding: 1.25rem; margin-top: 1.25rem; }
+section h2 { margin-top: 0; }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .65rem; }
+dl div { padding: .65rem; border-radius: .45rem; background: #edf3f8; }
+dt { font-weight: 650; }
+dd { margin: .3rem 0 0; overflow-wrap: anywhere; }
+li + li { margin-top: .45rem; }
+.notice { background: #fff4df; border: 1px solid #d59b51; padding: 1rem; border-radius: .6rem; }
+</file>
+
+<file path="web/.dockerignore">
+node_modules/
+.next/
+.env*
+*.tsbuildinfo
+</file>
+
+<file path="web/Dockerfile">
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS build
+WORKDIR /srv/web
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY package*.json ./
+RUN npm ci --no-audit --no-fund
+COPY . .
+RUN npm run build && npm prune --omit=dev
+
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
+WORKDIR /srv/web
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+COPY --from=build --chown=node:node /srv/web/ ./
+USER node
+CMD ["npm", "run", "start", "--", "--hostname", "0.0.0.0", "--port", "3000"]
+</file>
+
+<file path="web/next-env.d.ts">
+/// <reference types="next" />
+/// <reference types="next/image-types/global" />
+import "./.next/types/routes.d.ts";
+import "./.next/types/root-params.d.ts";
+
+// NOTE: This file should not be edited
+// see https://nextjs.org/docs/app/api-reference/config/typescript for more information.
+</file>
+
+<file path="web/package-lock.json">
+{
+  "name": "fde-learning-operations-p00",
+  "version": "0.1.0",
+  "lockfileVersion": 3,
+  "requires": true,
+  "packages": {
+    "": {
+      "name": "fde-learning-operations-p00",
+      "version": "0.1.0",
+      "dependencies": {
+        "next": "16.4.6",
+        "react": "19.2.4",
+        "react-dom": "19.2.4"
+      },
+      "devDependencies": {
+        "@types/node": "22.15.30",
+        "@types/react": "19.1.8",
+        "@types/react-dom": "19.1.6",
+        "typescript": "5.8.3"
+      }
+    },
+    "node_modules/@emnapi/runtime": {
+      "version": "1.11.3",
+      "resolved": "https://registry.npmjs.org/@emnapi/runtime/-/runtime-1.11.3.tgz",
+      "integrity": "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==",
+      "license": "MIT",
+      "optional": true,
+      "dependencies": {
+        "tslib": "^2.4.0"
+      }
+    },
+    "node_modules/@img/colour": {
+      "version": "1.1.0",
+      "resolved": "https://registry.npmjs.org/@img/colour/-/colour-1.1.0.tgz",
+      "integrity": "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==",
+      "license": "MIT",
+      "optional": true,
+      "engines": {
+        "node": ">=18"
+      }
+    },
+    "node_modules/@img/sharp-darwin-arm64": {
+      "version": "0.35.6",
+      "resolved": "https://registry.npmjs.org/@img/sharp-darwin-arm64/-/sharp-darwin-arm64-0.35.6.tgz",
+      "integrity": "sha512-KYADSb7k/uEBsH4qROTt7d3Kyw/6EhJ7U3cfAnS3lNLahelMWpLkCNkkYQEcC0fvo2B5v4zbRS+iNvcARKS57A==",
+      "cpu": [
+        "arm64"
+      ],
+      "license": "Apache-2.0",
+      "optional": true,
+      "os": [
+        "darwin"
+      ],
+      "engines": {
+        "node": ">=20.9.0"
+      },
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      },
+      "optionalDependencies": {
+        "@img/sharp-libvips-darwin-arm64": "1.3.5"
+      }
+    },
+    "node_modules/@img/sharp-darwin-x64": {
+      "version": "0.35.6",
+      "resolved": "https://registry.npmjs.org/@img/sharp-darwin-x64/-/sharp-darwin-x64-0.35.6.tgz",
+      "integrity": "sha512-JmPryNzWaIMVgJp0wtGH9Cnzg2y9iZBCh0ZpydpjX81GrrJ6TV5fdZ2iqY/41dzXZNi7zUfNCrOEO/gyxb9WzA==",
+      "cpu": [
+        "x64"
+      ],
+      "license": "Apache-2.0",
+      "optional": true,
+      "os": [
+        "darwin"
+      ],
+      "engines": {
+        "node": ">=20.9.0"
+      },
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      },
+      "optionalDependencies": {
+        "@img/sharp-libvips-darwin-x64": "1.3.5"
+      }
+    },
+    "node_modules/@img/sharp-freebsd-wasm32": {
+      "version": "0.35.6",
+      "resolved": "https://registry.npmjs.org/@img/sharp-freebsd-wasm32/-/sharp-freebsd-wasm32-0.35.6.tgz",
+      "integrity": "sha512-LJKJXPzEEodPm/sxojGM3Hyw+ZRLEyiGWb7kbFSKp45Myu5z6Nz8AtXvPxRPYLqrovf57fVx2vMJjp8QpyK1kw==",
+      "license": "Apache-2.0",
+      "optional": true,
+      "os": [
+        "freebsd"
+      ],
+      "dependencies": {
+        "@img/sharp-wasm32": "0.35.6"
+      },
+      "engines": {
+        "node": ">=20.9.0"
+      },
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      }
+    },
+    "node_modules/@img/sharp-libvips-darwin-arm64": {
+      "version": "1.3.5",
+      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-darwin-arm64/-/sharp-libvips-darwin-arm64-1.3.5.tgz",
+      "integrity": "sha512-MJiGpG6czDeMzK6UdnrrCLYJEouGtLtsqiZZK8MOk0i+GPuKQ+lcpt7Hdi28h5Q0PLGpgTSm1AdWtAxSn6CD+A==",
+      "cpu": [
+        "arm64"
+      ],
+      "license": "LGPL-3.0-or-later",
+      "optional": true,
+      "os": [
+        "darwin"
+      ],
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      }
+    },
+    "node_modules/@img/sharp-libvips-darwin-x64": {
+      "version": "1.3.5",
+      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-darwin-x64/-/sharp-libvips-darwin-x64-1.3.5.tgz",
+      "integrity": "sha512-jFJxbGYWkY2heVwjNBMGq0C3p/iXO185mnTXXHmMsSU++/gUJRKRaeyEkNXAMq4/G5S+0wgI9cgJi6uPI+N1xw==",
+      "cpu": [
+        "x64"
+      ],
+      "license": "LGPL-3.0-or-later",
+      "optional": true,
+      "os": [
+        "darwin"
+      ],
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      }
+    },
+    "node_modules/@img/sharp-libvips-linux-arm": {
+      "version": "1.3.5",
+      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-arm/-/sharp-libvips-linux-arm-1.3.5.tgz",
+      "integrity": "sha512-rxz62CIW3nu8nVQtjNzLsxU3I590vF3KyD5WIlGAxkFRAF8SRgCxuwJDxMUDFoRXDohHFuBO9l3KNOBY4FfPzQ==",
+      "cpu": [
+        "arm"
+      ],
+      "libc": [
+        "glibc"
+      ],
+      "license": "LGPL-3.0-or-later",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      }
+    },
+    "node_modules/@img/sharp-libvips-linux-arm64": {
+      "version": "1.3.5",
+      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-arm64/-/sharp-libvips-linux-arm64-1.3.5.tgz",
+      "integrity": "sha512-uobFASVW42cKPBb+Vzk/ISzq9POzJ2BurZFvZqamTctzBxcAHc8mOBg3m+kxywHoDaOFziZeTg6uCcMv3s3vkA==",
+      "cpu": [
+        "arm64"
+      ],
+      "libc": [
+        "glibc"
+      ],
+      "license": "LGPL-3.0-or-later",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      }
+    },
+    "node_modules/@img/sharp-libvips-linux-ppc64": {
+      "version": "1.3.5",
+      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-ppc64/-/sharp-libvips-linux-ppc64-1.3.5.tgz",
+      "integrity": "sha512-GGNQrxW1GlzSrAYU1s0e6Uf8w24xefGnqxdeC5nebMq/3vG5zhn1nejvUOEmCP97K2W8OnE3jkz+mJiYZonR9g==",
+      "cpu": [
+        "ppc64"
+      ],
+      "libc": [
+        "glibc"
+      ],
+      "license": "LGPL-3.0-or-later",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      }
+    },
+    "node_modules/@img/sharp-libvips-linux-riscv64": {
+      "version": "1.3.5",
+      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-riscv64/-/sharp-libvips-linux-riscv64-1.3.5.tgz",
+      "integrity": "sha512-GPkVkpYZ0SUIntq4rVW5rdw9MDYCMHnRk4rk7jUb9kyBHaK4hZIyzaco5c4scbcOrihrx00ju2moYIVwaQb76g==",
+      "cpu": [
+        "riscv64"
+      ],
+      "libc": [
+        "glibc"
+      ],
+      "license": "LGPL-3.0-or-later",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      }
+    },
+    "node_modules/@img/sharp-libvips-linux-s390x": {
+      "version": "1.3.5",
+      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-s390x/-/sharp-libvips-linux-s390x-1.3.5.tgz",
+      "integrity": "sha512-euEyiYAiYzQsQaMiD2ozdHIhv6z7zpQAQ/+DF4U+rK+WX5O/HOtoUG4gzE9RDG3SnH14fjmb0doIETOmSXIXnQ==",
+      "cpu": [
+        "s390x"
+      ],
+      "libc": [
+        "glibc"
+      ],
+      "license": "LGPL-3.0-or-later",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      }
+    },
+    "node_modules/@img/sharp-libvips-linux-x64": {
+      "version": "1.3.5",
+      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-x64/-/sharp-libvips-linux-x64-1.3.5.tgz",
+      "integrity": "sha512-3VGDsRGFGVidz6AIeLWYxNlo6yZizVkEr0O3dgex6rsNHtCm6jgIj6bseSfOamn8Nq/Hcw6JZ9TxTT5ASjy+Sg==",
+      "cpu": [
+        "x64"
+      ],
+      "libc": [
+        "glibc"
+      ],
+      "license": "LGPL-3.0-or-later",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      }
+    },
+    "node_modules/@img/sharp-libvips-linuxmusl-arm64": {
+      "version": "1.3.5",
+      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linuxmusl-arm64/-/sharp-libvips-linuxmusl-arm64-1.3.5.tgz",
+      "integrity": "sha512-9HL8D3phclHet2O7tYDc2iCvXWwK53K2Aq8vAhyRP0sGlaaPkNrjPSIHB0Zv70OV/k2XEOfM/R/TOQZf5YqTuA==",
+      "cpu": [
+        "arm64"
+      ],
+      "libc": [
+        "musl"
+      ],
+      "license": "LGPL-3.0-or-later",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      }
+    },
+    "node_modules/@img/sharp-libvips-linuxmusl-x64": {
+      "version": "1.3.5",
+      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linuxmusl-x64/-/sharp-libvips-linuxmusl-x64-1.3.5.tgz",
+      "integrity": "sha512-jqKulDPZucLJvnGhItA8h48eIiV8NbN5pPhYfv2KOYAA7JhuKSLIyrkhXcSoOpeTGpp6M9ALEPWR3WSD1lWTFg==",
+      "cpu": [
+        "x64"
+      ],
+      "libc": [
+        "musl"
+      ],
+      "license": "LGPL-3.0-or-later",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      }
+    },
+    "node_modules/@img/sharp-linux-arm": {
+      "version": "0.35.6",
+      "resolved": "https://registry.npmjs.org/@img/sharp-linux-arm/-/sharp-linux-arm-0.35.6.tgz",
+      "integrity": "sha512-Bt+upJ9wz8U77LRFAX+Js8m4YV77rSJzQaproiujWp+iuGixrb5K7fiB45r4z6Ggr2bNKtwOTAAYz/QwfLtGjw==",
+      "cpu": [
+        "arm"
+      ],
+      "libc": [
+        "glibc"
+      ],
+      "license": "Apache-2.0",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">=20.9.0"
+      },
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      },
+      "optionalDependencies": {
+        "@img/sharp-libvips-linux-arm": "1.3.5"
+      }
+    },
+    "node_modules/@img/sharp-linux-arm64": {
+      "version": "0.35.6",
+      "resolved": "https://registry.npmjs.org/@img/sharp-linux-arm64/-/sharp-linux-arm64-0.35.6.tgz",
+      "integrity": "sha512-XcdFuf3VFqBnbe6GzK2HJVrm4qxZFjvVt7MUO3+kIY2vVVt92/6RgnFlyYPr2jIMMYh2L0u3y6Cu51W+vlDeXg==",
+      "cpu": [
+        "arm64"
+      ],
+      "libc": [
+        "glibc"
+      ],
+      "license": "Apache-2.0",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">=20.9.0"
+      },
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      },
+      "optionalDependencies": {
+        "@img/sharp-libvips-linux-arm64": "1.3.5"
+      }
+    },
+    "node_modules/@img/sharp-linux-ppc64": {
+      "version": "0.35.6",
+      "resolved": "https://registry.npmjs.org/@img/sharp-linux-ppc64/-/sharp-linux-ppc64-0.35.6.tgz",
+      "integrity": "sha512-kjOL3DyNNtMZp/yMMNjak5F0LrAB0tdkI23mq5vLBqKBbT/z4+Xm3BIt588j/1OIuj2/zT37B6HuuL65KLDUJQ==",
+      "cpu": [
+        "ppc64"
+      ],
+      "libc": [
+        "glibc"
+      ],
+      "license": "Apache-2.0",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">=20.9.0"
+      },
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      },
+      "optionalDependencies": {
+        "@img/sharp-libvips-linux-ppc64": "1.3.5"
+      }
+    },
+    "node_modules/@img/sharp-linux-riscv64": {
+      "version": "0.35.6",
+      "resolved": "https://registry.npmjs.org/@img/sharp-linux-riscv64/-/sharp-linux-riscv64-0.35.6.tgz",
+      "integrity": "sha512-Py3xmzx9Kdfon125Y8mhUxty+8HT002EZvXpO/5ChlBUssL7/wTsdioqe90ssgcKUacBIY6XPWDCNy3ga3vO7g==",
+      "cpu": [
+        "riscv64"
+      ],
+      "libc": [
+        "glibc"
+      ],
+      "license": "Apache-2.0",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">=20.9.0"
+      },
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      },
+      "optionalDependencies": {
+        "@img/sharp-libvips-linux-riscv64": "1.3.5"
+      }
+    },
+    "node_modules/@img/sharp-linux-s390x": {
+      "version": "0.35.6",
+      "resolved": "https://registry.npmjs.org/@img/sharp-linux-s390x/-/sharp-linux-s390x-0.35.6.tgz",
+      "integrity": "sha512-zaUowlVkx7BNhLh4FwTiR3rPK24BzgdS31V2FBdYZPVPqCjevlWj+UyoEvAjUEsaVAIBBWvJ3ykExLgMAIz/rQ==",
+      "cpu": [
+        "s390x"
+      ],
+      "libc": [
+        "glibc"
+      ],
+      "license": "Apache-2.0",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">=20.9.0"
+      },
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      },
+      "optionalDependencies": {
+        "@img/sharp-libvips-linux-s390x": "1.3.5"
+      }
+    },
+    "node_modules/@img/sharp-linux-x64": {
+      "version": "0.35.6",
+      "resolved": "https://registry.npmjs.org/@img/sharp-linux-x64/-/sharp-linux-x64-0.35.6.tgz",
+      "integrity": "sha512-z3/TzV7HWy04uyYKJwZPoUIbiKeFhDZCfDbnSs8QidcXNT+EIWm5TqveYCRqcpN3prdZsG4rp58ImdPZXmeKQQ==",
+      "cpu": [
+        "x64"
+      ],
+      "libc": [
+        "glibc"
+      ],
+      "license": "Apache-2.0",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">=20.9.0"
+      },
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      },
+      "optionalDependencies": {
+        "@img/sharp-libvips-linux-x64": "1.3.5"
+      }
+    },
+    "node_modules/@img/sharp-linuxmusl-arm64": {
+      "version": "0.35.6",
+      "resolved": "https://registry.npmjs.org/@img/sharp-linuxmusl-arm64/-/sharp-linuxmusl-arm64-0.35.6.tgz",
+      "integrity": "sha512-1Zm1Fls7MArY5PYUDb9NXjm12oKCmhMoT0gd2u+gIzzXURtEe00Z7iBOYmgHmeSOk2vnQt1mQ73wvnRoWLT5Ag==",
+      "cpu": [
+        "arm64"
+      ],
+      "libc": [
+        "musl"
+      ],
+      "license": "Apache-2.0",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">=20.9.0"
+      },
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      },
+      "optionalDependencies": {
+        "@img/sharp-libvips-linuxmusl-arm64": "1.3.5"
+      }
+    },
+    "node_modules/@img/sharp-linuxmusl-x64": {
+      "version": "0.35.6",
+      "resolved": "https://registry.npmjs.org/@img/sharp-linuxmusl-x64/-/sharp-linuxmusl-x64-0.35.6.tgz",
+      "integrity": "sha512-PW4giS1EckJ9xRssMaqByoapbipIlHqeisneFxzyMfe6DzWm7l0n7P/6pYXisNKVG0YCLpGi2O7SHlap0qn7Fg==",
+      "cpu": [
+        "x64"
+      ],
+      "libc": [
+        "musl"
+      ],
+      "license": "Apache-2.0",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">=20.9.0"
+      },
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      },
+      "optionalDependencies": {
+        "@img/sharp-libvips-linuxmusl-x64": "1.3.5"
+      }
+    },
+    "node_modules/@img/sharp-wasm32": {
+      "version": "0.35.6",
+      "resolved": "https://registry.npmjs.org/@img/sharp-wasm32/-/sharp-wasm32-0.35.6.tgz",
+      "integrity": "sha512-rHnklXQRJbyqcbSXK6mKSep9M9XM70xtiYQfwmlgzlWDgXutzvDXRL8Si2lYleuypW1VENqZoupsiKJEaS0kjg==",
+      "license": "Apache-2.0 AND LGPL-3.0-or-later AND MIT",
+      "optional": true,
+      "dependencies": {
+        "@emnapi/runtime": "^1.11.3"
+      },
+      "engines": {
+        "node": ">=20.9.0"
+      },
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      }
+    },
+    "node_modules/@img/sharp-webcontainers-wasm32": {
+      "version": "0.35.6",
+      "resolved": "https://registry.npmjs.org/@img/sharp-webcontainers-wasm32/-/sharp-webcontainers-wasm32-0.35.6.tgz",
+      "integrity": "sha512-N7Bw58M1wpNGLdW7i0PQ79Mrp9btFePJEee68kD1ucxBcMbEwbQHGrzClqDZ1S7eNDK5LuSqs661VwW9LilAlA==",
+      "cpu": [
+        "wasm32"
+      ],
+      "license": "Apache-2.0",
+      "optional": true,
+      "dependencies": {
+        "@img/sharp-wasm32": "0.35.6"
+      },
+      "engines": {
+        "node": ">=20.9.0"
+      },
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      }
+    },
+    "node_modules/@img/sharp-win32-arm64": {
+      "version": "0.35.6",
+      "resolved": "https://registry.npmjs.org/@img/sharp-win32-arm64/-/sharp-win32-arm64-0.35.6.tgz",
+      "integrity": "sha512-KpzGhqW+gri4DQI2qWNSWFluXyX6Ads+9I+zAvfTzBJGPV77M8fx7pNSrt/U9LiYpgQwLFxINl0QpKckYD5h3A==",
+      "cpu": [
+        "arm64"
+      ],
+      "license": "Apache-2.0 AND LGPL-3.0-or-later",
+      "optional": true,
+      "os": [
+        "win32"
+      ],
+      "engines": {
+        "node": ">=20.9.0"
+      },
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      }
+    },
+    "node_modules/@img/sharp-win32-ia32": {
+      "version": "0.35.6",
+      "resolved": "https://registry.npmjs.org/@img/sharp-win32-ia32/-/sharp-win32-ia32-0.35.6.tgz",
+      "integrity": "sha512-c/6yly6sQDY0C4f95WJ798K6pkzVETMrxCoWeaZAS7G/GKdQAgJXZZ410KhTle0xsmVYn1APJgiuSERRIgX4FQ==",
+      "cpu": [
+        "ia32"
+      ],
+      "license": "Apache-2.0 AND LGPL-3.0-or-later",
+      "optional": true,
+      "os": [
+        "win32"
+      ],
+      "engines": {
+        "node": "^20.9.0"
+      },
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      }
+    },
+    "node_modules/@img/sharp-win32-x64": {
+      "version": "0.35.6",
+      "resolved": "https://registry.npmjs.org/@img/sharp-win32-x64/-/sharp-win32-x64-0.35.6.tgz",
+      "integrity": "sha512-EUgDbmorr4LYwGXHxhioVad3HkCu3kFVuuDzIQqEKrk6XwOCxXEIgqQchMdZpzfb1rnWLa/jDlC2ZLU5hz6zNQ==",
+      "cpu": [
+        "x64"
+      ],
+      "license": "Apache-2.0 AND LGPL-3.0-or-later",
+      "optional": true,
+      "os": [
+        "win32"
+      ],
+      "engines": {
+        "node": ">=20.9.0"
+      },
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      }
+    },
+    "node_modules/@next/env": {
+      "version": "16.4.6",
+      "resolved": "https://registry.npmjs.org/@next/env/-/env-16.4.6.tgz",
+      "integrity": "sha512-SunBjJ6t+oBtecS3dTjdVuMhUogP5wD/vrGL5EVuQYM1iS4O5ilL51HkiJ3sPjMzRHiCChvr4dbaSJbR7F3lxA==",
+      "license": "MIT"
+    },
+    "node_modules/@next/swc-darwin-arm64": {
+      "version": "16.4.6",
+      "resolved": "https://registry.npmjs.org/@next/swc-darwin-arm64/-/swc-darwin-arm64-16.4.6.tgz",
+      "integrity": "sha512-kJ4VVZkley17xKaJx72QN2IBqjrj7zenCQZaUF0l9ShS/1Mt2kW4+Z5KGG6vgr3L/J562xTOizVyM1iA/u5nlg==",
+      "cpu": [
+        "arm64"
+      ],
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "darwin"
+      ],
+      "engines": {
+        "node": ">= 10"
+      }
+    },
+    "node_modules/@next/swc-darwin-x64": {
+      "version": "16.4.6",
+      "resolved": "https://registry.npmjs.org/@next/swc-darwin-x64/-/swc-darwin-x64-16.4.6.tgz",
+      "integrity": "sha512-eIPGZIqC+8JKaeZmvnCANJQF4xWkkHqSnAAajtFxgwDMAOnCgxNvP52SeWZ41PyVwoe+Le/NQuZSaQ8j7YshSA==",
+      "cpu": [
+        "x64"
+      ],
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "darwin"
+      ],
+      "engines": {
+        "node": ">= 10"
+      }
+    },
+    "node_modules/@next/swc-linux-arm64-gnu": {
+      "version": "16.4.6",
+      "resolved": "https://registry.npmjs.org/@next/swc-linux-arm64-gnu/-/swc-linux-arm64-gnu-16.4.6.tgz",
+      "integrity": "sha512-9nI6O8vvczH2D9ZNdMGqb/3NuT15T9ksOZnAmx9/gjF2cOi74+xxyf1Hk96uIMfm14c9y6wHeBq6SH8g6udvcA==",
+      "cpu": [
+        "arm64"
+      ],
+      "libc": [
+        "glibc"
+      ],
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">= 10"
+      }
+    },
+    "node_modules/@next/swc-linux-arm64-musl": {
+      "version": "16.4.6",
+      "resolved": "https://registry.npmjs.org/@next/swc-linux-arm64-musl/-/swc-linux-arm64-musl-16.4.6.tgz",
+      "integrity": "sha512-7/qPhTxDp2ScluOJOhLuhWmlA17o1yZ0SIgpISBCpBxXgtnK4+KGywBpFkfLPiU1rnSM1faFGzYkH6i7JdTrqA==",
+      "cpu": [
+        "arm64"
+      ],
+      "libc": [
+        "musl"
+      ],
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">= 10"
+      }
+    },
+    "node_modules/@next/swc-linux-x64-gnu": {
+      "version": "16.4.6",
+      "resolved": "https://registry.npmjs.org/@next/swc-linux-x64-gnu/-/swc-linux-x64-gnu-16.4.6.tgz",
+      "integrity": "sha512-oOpbNa8XOW1qCGd9VvzC4fbkkRxEls7/WI6tz+YHC0xRA7KpV1U7DrAnCPjzVyOk/karzWEepCOcTIDmwK8FwQ==",
+      "cpu": [
+        "x64"
+      ],
+      "libc": [
+        "glibc"
+      ],
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">= 10"
+      }
+    },
+    "node_modules/@next/swc-linux-x64-musl": {
+      "version": "16.4.6",
+      "resolved": "https://registry.npmjs.org/@next/swc-linux-x64-musl/-/swc-linux-x64-musl-16.4.6.tgz",
+      "integrity": "sha512-aM8CZ+OR2EwXaAYw7KGkW2GDmNDsLBIRe1MMRZCJPTdw/xhTD0IMUVO4sf3KqrzuRouGzwwLZn34+gFeVXiUQA==",
+      "cpu": [
+        "x64"
+      ],
+      "libc": [
+        "musl"
+      ],
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "linux"
+      ],
+      "engines": {
+        "node": ">= 10"
+      }
+    },
+    "node_modules/@next/swc-win32-arm64-msvc": {
+      "version": "16.4.6",
+      "resolved": "https://registry.npmjs.org/@next/swc-win32-arm64-msvc/-/swc-win32-arm64-msvc-16.4.6.tgz",
+      "integrity": "sha512-U0p7/tEtqvHX2crhd841CDwKtp5CFkKXVjOhmfccR3Pvp64sj8KBwRqsvltqLOwVBbj0NtkxwXSDpEHYGbxeXQ==",
+      "cpu": [
+        "arm64"
+      ],
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "win32"
+      ],
+      "engines": {
+        "node": ">= 10"
+      }
+    },
+    "node_modules/@next/swc-win32-x64-msvc": {
+      "version": "16.4.6",
+      "resolved": "https://registry.npmjs.org/@next/swc-win32-x64-msvc/-/swc-win32-x64-msvc-16.4.6.tgz",
+      "integrity": "sha512-3ZG15/5WIdlTQsIEvc9sPTTSL5XFrlLklIKmfF4fwsDnoAhu6NcBDXsk3mbGxNyo6aVLEGex+fHCv2MahY7a9g==",
+      "cpu": [
+        "x64"
+      ],
+      "license": "MIT",
+      "optional": true,
+      "os": [
+        "win32"
+      ],
+      "engines": {
+        "node": ">= 10"
+      }
+    },
+    "node_modules/@swc/helpers": {
+      "version": "0.5.23",
+      "resolved": "https://registry.npmjs.org/@swc/helpers/-/helpers-0.5.23.tgz",
+      "integrity": "sha512-5lSsMOTXURePglDfvuAQUqkGek9Hg2kksOYay2m0+XR++b2NWYL/4sWyuvVBIs8oKnJaxkdi9whaL/sqN13afw==",
+      "license": "Apache-2.0",
+      "dependencies": {
+        "tslib": "^2.8.0"
+      }
+    },
+    "node_modules/@types/node": {
+      "version": "22.15.30",
+      "resolved": "https://registry.npmjs.org/@types/node/-/node-22.15.30.tgz",
+      "integrity": "sha512-6Q7lr06bEHdlfplU6YRbgG1SFBdlsfNC4/lX+SkhiTs0cpJkOElmWls8PxDFv4yY/xKb8Y6SO0OmSX4wgqTZbA==",
+      "dev": true,
+      "license": "MIT",
+      "dependencies": {
+        "undici-types": "~6.21.0"
+      }
+    },
+    "node_modules/@types/react": {
+      "version": "19.1.8",
+      "resolved": "https://registry.npmjs.org/@types/react/-/react-19.1.8.tgz",
+      "integrity": "sha512-AwAfQ2Wa5bCx9WP8nZL2uMZWod7J7/JSplxbTmBQ5ms6QpqNYm672H0Vu9ZVKVngQ+ii4R/byguVEUZQyeg44g==",
+      "dev": true,
+      "license": "MIT",
+      "dependencies": {
+        "csstype": "^3.0.2"
+      }
+    },
+    "node_modules/@types/react-dom": {
+      "version": "19.1.6",
+      "resolved": "https://registry.npmjs.org/@types/react-dom/-/react-dom-19.1.6.tgz",
+      "integrity": "sha512-4hOiT/dwO8Ko0gV1m/TJZYk3y0KBnY9vzDh7W+DH17b2HFSOGgdj33dhihPeuy3l0q23+4e+hoXHV6hCC4dCXw==",
+      "dev": true,
+      "license": "MIT",
+      "peerDependencies": {
+        "@types/react": "^19.0.0"
+      }
+    },
+    "node_modules/baseline-browser-mapping": {
+      "version": "2.11.41",
+      "resolved": "https://registry.npmjs.org/baseline-browser-mapping/-/baseline-browser-mapping-2.11.41.tgz",
+      "integrity": "sha512-yjL/sZCpbpL0ocwmrUe1YFUelyMcifcByF4UYCBDyubFXQRs3lUjo9VoPKdjoFFhmzLAAGNJb1GBBCQJ6B4eyg==",
+      "license": "Apache-2.0",
+      "bin": {
+        "baseline-browser-mapping": "dist/cli.cjs"
+      },
+      "engines": {
+        "node": ">=6.0.0"
+      }
+    },
+    "node_modules/caniuse-lite": {
+      "version": "1.0.30001829",
+      "resolved": "https://registry.npmjs.org/caniuse-lite/-/caniuse-lite-1.0.30001829.tgz",
+      "integrity": "sha512-FeVvlaVr3r+cdHIYXyZhtVkqroSYjYaoNxItxQNjusurUE+IqODawDsbzk02HJgi2RdKiaGGFm+EKbXku+yITg==",
+      "funding": [
+        {
+          "type": "opencollective",
+          "url": "https://opencollective.com/browserslist"
+        },
+        {
+          "type": "tidelift",
+          "url": "https://tidelift.com/funding/github/npm/caniuse-lite"
+        },
+        {
+          "type": "github",
+          "url": "https://github.com/sponsors/ai"
+        }
+      ],
+      "license": "CC-BY-4.0"
+    },
+    "node_modules/client-only": {
+      "version": "0.0.1",
+      "resolved": "https://registry.npmjs.org/client-only/-/client-only-0.0.1.tgz",
+      "integrity": "sha512-IV3Ou0jSMzZrd3pZ48nLkT9DA7Ag1pnPzaiQhpW7c3RbcqqzvzzVu+L8gfqMp/8IM2MQtSiqaCxrrcfu8I8rMA==",
+      "license": "MIT"
+    },
+    "node_modules/csstype": {
+      "version": "3.2.4",
+      "resolved": "https://registry.npmjs.org/csstype/-/csstype-3.2.4.tgz",
+      "integrity": "sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==",
+      "dev": true,
+      "license": "MIT"
+    },
+    "node_modules/detect-libc": {
+      "version": "2.1.2",
+      "resolved": "https://registry.npmjs.org/detect-libc/-/detect-libc-2.1.2.tgz",
+      "integrity": "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==",
+      "license": "Apache-2.0",
+      "optional": true,
+      "engines": {
+        "node": ">=8"
+      }
+    },
+    "node_modules/nanoid": {
+      "version": "3.3.20",
+      "resolved": "https://registry.npmjs.org/nanoid/-/nanoid-3.3.20.tgz",
+      "integrity": "sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ==",
+      "funding": [
+        {
+          "type": "github",
+          "url": "https://github.com/sponsors/ai"
+        }
+      ],
+      "license": "MIT",
+      "bin": {
+        "nanoid": "bin/nanoid.cjs"
+      },
+      "engines": {
+        "node": "^10 || ^12 || ^13.7 || ^14 || >=15.0.1"
+      }
+    },
+    "node_modules/next": {
+      "version": "16.4.6",
+      "resolved": "https://registry.npmjs.org/next/-/next-16.4.6.tgz",
+      "integrity": "sha512-QZJiYhaZLJMo2KpkQGQIwvmd79WVsAWeYIU554a8d7zArS3si/IRy3lBNV/rtYhE70oLwdLYhPAXLPx8HwcwtA==",
+      "license": "MIT",
+      "dependencies": {
+        "@next/env": "16.4.6",
+        "@swc/helpers": "0.5.23",
+        "baseline-browser-mapping": "^2.9.19",
+        "caniuse-lite": "^1.0.30001579",
+        "postcss": "8.5.23",
+        "styled-jsx": "5.1.6"
+      },
+      "bin": {
+        "next": "dist/bin/next"
+      },
+      "engines": {
+        "node": ">=20.9.0"
+      },
+      "optionalDependencies": {
+        "@next/swc-darwin-arm64": "16.4.6",
+        "@next/swc-darwin-x64": "16.4.6",
+        "@next/swc-linux-arm64-gnu": "16.4.6",
+        "@next/swc-linux-arm64-musl": "16.4.6",
+        "@next/swc-linux-x64-gnu": "16.4.6",
+        "@next/swc-linux-x64-musl": "16.4.6",
+        "@next/swc-win32-arm64-msvc": "16.4.6",
+        "@next/swc-win32-x64-msvc": "16.4.6",
+        "sharp": "^0.35.5"
+      },
+      "peerDependencies": {
+        "@opentelemetry/api": "^1.1.0",
+        "@playwright/test": "^1.51.1",
+        "babel-plugin-react-compiler": "*",
+        "react": "^18.2.0 || 19.0.0-rc-de68d2f4-20241204 || ^19.0.0",
+        "react-dom": "^18.2.0 || 19.0.0-rc-de68d2f4-20241204 || ^19.0.0",
+        "sass": "^1.3.0"
+      },
+      "peerDependenciesMeta": {
+        "@opentelemetry/api": {
+          "optional": true
+        },
+        "@playwright/test": {
+          "optional": true
+        },
+        "babel-plugin-react-compiler": {
+          "optional": true
+        },
+        "sass": {
+          "optional": true
+        }
+      }
+    },
+    "node_modules/picocolors": {
+      "version": "1.1.1",
+      "resolved": "https://registry.npmjs.org/picocolors/-/picocolors-1.1.1.tgz",
+      "integrity": "sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==",
+      "license": "ISC"
+    },
+    "node_modules/postcss": {
+      "version": "8.5.23",
+      "resolved": "https://registry.npmjs.org/postcss/-/postcss-8.5.23.tgz",
+      "integrity": "sha512-g50586zr4bZmwFiTlflMu8E0bDTb5I5gertgwAKmsdUlTQIhZtunzUlD1WSzwcVWPoAVpsrA6vlfCD7oXvRwgg==",
+      "funding": [
+        {
+          "type": "opencollective",
+          "url": "https://opencollective.com/postcss/"
+        },
+        {
+          "type": "tidelift",
+          "url": "https://tidelift.com/funding/github/npm/postcss"
+        },
+        {
+          "type": "github",
+          "url": "https://github.com/sponsors/ai"
+        }
+      ],
+      "license": "MIT",
+      "dependencies": {
+        "nanoid": "^3.3.16",
+        "picocolors": "^1.1.1",
+        "source-map-js": "^1.2.1"
+      },
+      "engines": {
+        "node": "^10 || ^12 || >=14"
+      }
+    },
+    "node_modules/react": {
+      "version": "19.2.4",
+      "resolved": "https://registry.npmjs.org/react/-/react-19.2.4.tgz",
+      "integrity": "sha512-9nfp2hYpCwOjAN+8TZFGhtWEwgvWHXqESH8qT89AT/lWklpLON22Lc8pEtnpsZz7VmawabSU0gCjnj8aC0euHQ==",
+      "license": "MIT",
+      "engines": {
+        "node": ">=0.10.0"
+      }
+    },
+    "node_modules/react-dom": {
+      "version": "19.2.4",
+      "resolved": "https://registry.npmjs.org/react-dom/-/react-dom-19.2.4.tgz",
+      "integrity": "sha512-AXJdLo8kgMbimY95O2aKQqsz2iWi9jMgKJhRBAxECE4IFxfcazB2LmzloIoibJI3C12IlY20+KFaLv+71bUJeQ==",
+      "license": "MIT",
+      "dependencies": {
+        "scheduler": "^0.27.0"
+      },
+      "peerDependencies": {
+        "react": "^19.2.4"
+      }
+    },
+    "node_modules/scheduler": {
+      "version": "0.27.0",
+      "resolved": "https://registry.npmjs.org/scheduler/-/scheduler-0.27.0.tgz",
+      "integrity": "sha512-eNv+WrVbKu1f3vbYJT/xtiF5syA5HPIMtf9IgY/nKg0sWqzAUEvqY/xm7OcZc/qafLx/iO9FgOmeSAp4v5ti/Q==",
+      "license": "MIT"
+    },
+    "node_modules/semver": {
+      "version": "7.8.6",
+      "resolved": "https://registry.npmjs.org/semver/-/semver-7.8.6.tgz",
+      "integrity": "sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==",
+      "license": "ISC",
+      "optional": true,
+      "bin": {
+        "semver": "bin/semver.js"
+      },
+      "engines": {
+        "node": ">=10"
+      }
+    },
+    "node_modules/sharp": {
+      "version": "0.35.6",
+      "resolved": "https://registry.npmjs.org/sharp/-/sharp-0.35.6.tgz",
+      "integrity": "sha512-6MTx2/BiKtKIqmYG49Rovjaw9pSk/CM8w4Dy6gMCPFKw+ZpK/icwIJQnEGlkIzCR+HS4arUBzxNM6sE9CgNyeA==",
+      "license": "Apache-2.0",
+      "optional": true,
+      "dependencies": {
+        "@img/colour": "^1.1.0",
+        "detect-libc": "^2.1.2",
+        "semver": "^7.8.6"
+      },
+      "engines": {
+        "node": ">=20.9.0"
+      },
+      "funding": {
+        "url": "https://opencollective.com/libvips"
+      },
+      "optionalDependencies": {
+        "@img/sharp-darwin-arm64": "0.35.6",
+        "@img/sharp-darwin-x64": "0.35.6",
+        "@img/sharp-freebsd-wasm32": "0.35.6",
+        "@img/sharp-libvips-darwin-arm64": "1.3.5",
+        "@img/sharp-libvips-darwin-x64": "1.3.5",
+        "@img/sharp-libvips-linux-arm": "1.3.5",
+        "@img/sharp-libvips-linux-arm64": "1.3.5",
+        "@img/sharp-libvips-linux-ppc64": "1.3.5",
+        "@img/sharp-libvips-linux-riscv64": "1.3.5",
+        "@img/sharp-libvips-linux-s390x": "1.3.5",
+        "@img/sharp-libvips-linux-x64": "1.3.5",
+        "@img/sharp-libvips-linuxmusl-arm64": "1.3.5",
+        "@img/sharp-libvips-linuxmusl-x64": "1.3.5",
+        "@img/sharp-linux-arm": "0.35.6",
+        "@img/sharp-linux-arm64": "0.35.6",
+        "@img/sharp-linux-ppc64": "0.35.6",
+        "@img/sharp-linux-riscv64": "0.35.6",
+        "@img/sharp-linux-s390x": "0.35.6",
+        "@img/sharp-linux-x64": "0.35.6",
+        "@img/sharp-linuxmusl-arm64": "0.35.6",
+        "@img/sharp-linuxmusl-x64": "0.35.6",
+        "@img/sharp-webcontainers-wasm32": "0.35.6",
+        "@img/sharp-win32-arm64": "0.35.6",
+        "@img/sharp-win32-ia32": "0.35.6",
+        "@img/sharp-win32-x64": "0.35.6"
+      },
+      "peerDependenciesMeta": {
+        "@types/node": {
+          "optional": true
+        }
+      }
+    },
+    "node_modules/source-map-js": {
+      "version": "1.3.0",
+      "resolved": "https://registry.npmjs.org/source-map-js/-/source-map-js-1.3.0.tgz",
+      "integrity": "sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q==",
+      "license": "BSD-3-Clause",
+      "engines": {
+        "node": ">=6.0.0"
+      }
+    },
+    "node_modules/styled-jsx": {
+      "version": "5.1.6",
+      "resolved": "https://registry.npmjs.org/styled-jsx/-/styled-jsx-5.1.6.tgz",
+      "integrity": "sha512-qSVyDTeMotdvQYoHWLNGwRFJHC+i+ZvdBRYosOFgC+Wg1vx4frN2/RG/NA7SYqqvKNLf39P2LSRA2pu6n0XYZA==",
+      "license": "MIT",
+      "dependencies": {
+        "client-only": "0.0.1"
+      },
+      "engines": {
+        "node": ">= 12.0.0"
+      },
+      "peerDependencies": {
+        "react": ">= 16.8.0 || 17.x.x || ^18.0.0-0 || ^19.0.0-0"
+      },
+      "peerDependenciesMeta": {
+        "@babel/core": {
+          "optional": true
+        },
+        "babel-plugin-macros": {
+          "optional": true
+        }
+      }
+    },
+    "node_modules/tslib": {
+      "version": "2.9.1",
+      "resolved": "https://registry.npmjs.org/tslib/-/tslib-2.9.1.tgz",
+      "integrity": "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==",
+      "license": "0BSD"
+    },
+    "node_modules/typescript": {
+      "version": "5.8.3",
+      "resolved": "https://registry.npmjs.org/typescript/-/typescript-5.8.3.tgz",
+      "integrity": "sha512-p1diW6TqL9L07nNxvRMM7hMMw4c5XOo/1ibL4aAIGmSAt9slTE1Xgw5KWuof2uTOvCg9BY7ZRi+GaF+7sfgPeQ==",
+      "dev": true,
+      "license": "Apache-2.0",
+      "bin": {
+        "tsc": "bin/tsc",
+        "tsserver": "bin/tsserver"
+      },
+      "engines": {
+        "node": ">=14.17"
+      }
+    },
+    "node_modules/undici-types": {
+      "version": "6.21.0",
+      "resolved": "https://registry.npmjs.org/undici-types/-/undici-types-6.21.0.tgz",
+      "integrity": "sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==",
+      "dev": true,
+      "license": "MIT"
+    }
+  }
+}
+</file>
+
+<file path="web/package.json">
+{
+  "name": "fde-learning-operations-p00",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "@types/react": "19.1.8",
+    "@types/react-dom": "19.1.6",
+    "typescript": "5.8.3"
+  }
+}
+</file>
+
+<file path="web/tsconfig.json">
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
+    "strict": true,
+    "noEmit": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "allowJs": false,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "incremental": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true
+  },
+  "include": [
+    "next-env.d.ts",
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
+}
+</file>
+
+<file path=".env.example">
+POSTGRES_DB=fde_learning
+POSTGRES_USER=fde
+POSTGRES_PASSWORD=local-demo-only
+FDE_MODE=local-synthetic
+</file>
+
+<file path=".gitignore">
+.env
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+.next/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+repomix-output.*
+</file>
+
+<file path="compose.yaml">
+name: fde-learning-operations
+x-backend: &backend
+  build: ./backend
+  environment:
+    PGHOST: db
+    PGPORT: "5432"
+    PGDATABASE: ${POSTGRES_DB:-fde_learning}
+    PGUSER: ${POSTGRES_USER:-fde}
+    PGPASSWORD: ${POSTGRES_PASSWORD:-local-demo-only}
+    FDE_MODE: ${FDE_MODE:-local-synthetic}
+services:
+  db:
+    image: postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-fde_learning}
+      POSTGRES_USER: ${POSTGRES_USER:-fde}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-demo-only}
+    volumes: [db-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    <<: *backend
+    command: [sh, -ec, 'alembic upgrade head && python -m app.seed']
+    depends_on:
+      db: {condition: service_healthy}
+  api:
+    <<: *backend
+    command: [uvicorn, app.main:app, --host, 0.0.0.0, --port, '8000', --no-access-log]
+    ports: ['127.0.0.1:8000:8000']
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD-SHELL, "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)\""]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  worker:
+    <<: *backend
+    command: [python, -m, app.worker]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    restart: on-failure
+  web:
+    build: ./web
+    environment:
+      FDE_API_ORIGIN: http://api:8000
+    ports: ['127.0.0.1:3000:3000']
+    depends_on:
+      api: {condition: service_healthy}
+volumes:
+  db-data:
+</file>
+
+<file path="README.md">
+# FDE Learning Operations · Project 16 Phase 0 foundation v0.1.1
+
+This is the Project 16 starting source for the P00 feeder of the RealRails FDE v1.3.5 document pack. It runs a local synthetic Next.js workspace over FastAPI and PostgreSQL, with Alembic migration, idempotent seed and a separate durable probe worker.
+
+## Start with Docker Compose
+
+From the extracted source directory, with Docker Engine and the Compose plugin running:
+
+```sh
+sha256sum -c SOURCE_MANIFEST.sha256
+docker compose config --quiet
+docker compose up --build -d
+docker compose ps -a
+```
+
+Open http://127.0.0.1:3000. Allow a worker poll before running the smoke test. Expect migration revision 0001_fde_foundation, three synthetic scenario rows, an active worker and one successful probe. API liveness and readiness are on http://127.0.0.1:8000. The database is private to the Compose network.
+
+```sh
+python3 scripts/smoke.py
+docker compose exec -T api python -m unittest discover -s tests -v
+docker compose down
+```
+
+The local synthetic password can be overridden by copying .env.example to .env. Stop without deleting the volume if you want to confirm persistence. Use a separate Compose project/data directory and available host ports for a fresh rehearsal.
+
+## Native rehearsal
+
+Use a dedicated UTF-8 PostgreSQL 17 database on loopback and Python 3.12 with Node 24. Set PGHOST, PGPORT, PGDATABASE, PGUSER and PGPASSWORD for that instance, and FDE_MODE=local-synthetic. In backend, install requirements.lock.txt in a virtual environment, run alembic upgrade head and python -m app.seed, start python -m app.worker, and start uvicorn app.main:app on loopback port 8000. In web, run npm ci, npm run typecheck, npm run build and npm run start -- --hostname 127.0.0.1 --port 3000. Set FDE_API_ORIGIN if the local API uses a different port.
+
+## P00 handoff
+
+Capture the source checksum, your repository and exact tested commit, Compose build/runtime and browser screen evidence, actual automated test output, and a fresh sanitized Repomix from your tested source. The bundled authoring evidence shows what was actually checked. Review the current phase post and use both starter registers. Formal P00 acceptance belongs to the Product Lead. Real identity and learning workflows are introduced by later phases.
+</file>
+
+</files>

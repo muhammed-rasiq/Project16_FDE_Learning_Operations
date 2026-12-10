@@ -1,0 +1,26 @@
+Python 3.12.16
+v24.22.3
+postgres (PostgreSQL) 17.12
+waiting for server to start.... done
+server started
+PASS: unmigrated DB returns 503 for readiness and summary
+0001_fde_foundation (head)
+PASS: empty migrated database is reported without fabricated results
+{"event": "probe_completed", "probe_id": "initial-probe"}
+test_duplicate_probe_attempt_preserves_completion (test_foundation.FoundationTest.test_duplicate_probe_attempt_preserves_completion) ... ok
+test_migration_and_seed_replay (test_foundation.FoundationTest.test_migration_and_seed_replay) ... ok
+test_live_mode_or_remote_host_denied (test_foundation.SettingsTest.test_live_mode_or_remote_host_denied) ... ok
+test_missing_credentials_denied (test_foundation.SettingsTest.test_missing_credentials_denied) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.014s
+
+OK
+PASS: liveness, readiness, correlation, DB summary, durable probe, SSR and unknown route
+waiting for server to shut down.... done
+server stopped
+PASS: database outage produces 503 and a truthful unavailable workspace
+waiting for server to start.... done
+server started
+PASS: liveness, readiness, correlation, DB summary, durable probe, SSR and unknown route
+PASS: restart preserved fixtures and completed probe
