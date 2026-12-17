@@ -170,6 +170,8 @@ def capabilities(session: SessionContext = Depends(require_session)):
         granted += ADMIN_CAPABILITIES
     if role_names & {"facilitator", "mentor"}:
         granted.append("circles.view_assigned")
+    if "project_owner" in role_names:
+        granted.append("projects.manage_assigned")
     return {
         "principal": {"display_name": session.display_name},
         "organization": {"key": session.org_key, "name": session.org_name},

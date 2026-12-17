@@ -4,20 +4,23 @@ from time import perf_counter
 from uuid import uuid4
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app import identity
+from app import api_p01, identity
 from app.db import engine, settings
-from app.errors import ApiError, api_error_handler
+from app.errors import ApiError, api_error_handler, validation_error_handler
 from app.schema import expected_revision
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 log = logging.getLogger("operations")
 app = FastAPI(title="FDE Learning Operations P00", version="0.1.0")
 app.add_exception_handler(ApiError, api_error_handler)
+app.add_exception_handler(RequestValidationError, validation_error_handler)
 app.include_router(identity.router)
+app.include_router(api_p01.router)
 
 
 @app.middleware("http")

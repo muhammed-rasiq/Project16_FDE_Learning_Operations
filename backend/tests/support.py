@@ -54,12 +54,15 @@ class Client:
     def cookie(self, name):
         return next((c for c in self.jar if c.name == name), None)
 
-    def request(self, method, path, body=None, csrf=True, headers=None):
-        data = None if body is None else json.dumps(body).encode()
+    def request(self, method, path, body=None, csrf=True, headers=None, key=None):
+        """Writes get a fresh Idempotency-Key unless one is given (or key=False to omit it)."""
+        data = None if body is None else json.dumps(body, default=str).encode()
         req = urllib.request.Request(self.base + path, data=data, method=method)
         req.add_header("Content-Type", "application/json")
         if csrf and method != "GET" and self.cookie(CSRF_COOKIE):
             req.add_header(CSRF_HEADER, self.cookie(CSRF_COOKIE).value)
+        if method != "GET" and key is not False and "/session/" not in path:
+            req.add_header("Idempotency-Key", key or f"test-{uuid.uuid4().hex}")
         for key, value in (headers or {}).items():
             req.add_header(key, value)
         try:
@@ -107,6 +110,31 @@ class DataFactory:
         return self.run("INSERT INTO role_grant(org_id,principal_id,role,scope_type,scope_id) "
                         "VALUES (:o,:p,'org_admin','organization',:o) RETURNING id",
                         o=org_id, p=principal_id).scalar_one()
+
+    def circle(self, org_id, key):
+        return self.run("INSERT INTO circle(org_id,key,name,timezone) VALUES (:o,:k,:n,'Asia/Kolkata') RETURNING id",
+                        o=org_id, k=key, n=key.upper()).scalar_one()
+
+    def project(self, org_id, external_key, title, classification="restricted"):
+        return self.run("INSERT INTO project_ref(org_id,source_kind,external_key,title,classification) "
+                        "VALUES (:o,'synthetic',:k,:t,:c) RETURNING id",
+                        o=org_id, k=external_key, t=title, c=classification).scalar_one()
+
+    def join(self, org_id, circle_id, principal_id, role="learner"):
+        return self.run("INSERT INTO circle_member(org_id,circle_id,principal_id,role) VALUES (:o,:c,:p,:r) "
+                        "RETURNING id", o=org_id, c=circle_id, p=principal_id, r=role).scalar_one()
+
+    def project_grant(self, org_id, ref_id, principal_id, rights="view"):
+        return self.run("INSERT INTO project_grant(org_id,project_ref_id,principal_id,rights) VALUES (:o,:r,:p,:g) "
+                        "RETURNING id", o=org_id, r=ref_id, p=principal_id, g=rights).scalar_one()
+
+    def circle_role(self, org_id, circle_id, principal_id, role):
+        return self.run("INSERT INTO role_grant(org_id,principal_id,role,scope_type,scope_id,circle_id) "
+                        "VALUES (:o,:p,:r,'circle',:c,:c) RETURNING id",
+                        o=org_id, p=principal_id, r=role, c=circle_id).scalar_one()
+
+    def scalar(self, sql, **params):
+        return self.run(sql, **params).scalar_one()
 
     def cleanup(self):
         tables_by_org = ["audit_event", "idempotency_record", "project_grant", "role_grant", "circle_member",
