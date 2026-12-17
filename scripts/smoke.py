@@ -5,6 +5,9 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 from uuid import UUID
 
+# Alembic head expected after all migrations; update together with each new migration.
+EXPECTED_REVISION = "0002_p01_org_scope"
+
 
 def read(url):
     with urlopen(url, timeout=8) as result:
@@ -20,7 +23,7 @@ def main():
     UUID(headers["X-Correlation-ID"])
     assert json.loads(raw) == {"status": "alive"}
     raw, _ = read(args.api + "/health/ready")
-    assert json.loads(raw) == {"status": "ready", "schema_revision": "0001_fde_foundation"}
+    assert json.loads(raw) == {"status": "ready", "schema_revision": EXPECTED_REVISION}
     raw, _ = read(args.api + "/api/v1/foundation/summary")
     data = json.loads(raw)
     assert data["mode"] == "local-synthetic"
@@ -28,7 +31,7 @@ def main():
     assert data["worker"]["state"] == "active"
     assert data["probe"]["state"] == "succeeded" and data["probe"]["completed_at"]
     page, _ = read(args.web + "/")
-    for marker in (b"Learning workspace", b"Ask a peer for help", b"0001_fde_foundation", b"succeeded"):
+    for marker in (b"Learning workspace", b"Ask a peer for help", EXPECTED_REVISION.encode(), b"succeeded"):
         assert marker in page, marker
     try:
         read(args.api + "/api/v1/unknown")

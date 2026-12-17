@@ -7,6 +7,7 @@ from sqlalchemy import text
 
 from app.db import engine
 from app.main import ready, summary
+from app.schema import expected_revision
 from app.seed import seed
 from app.settings import Settings
 from app.worker import tick
@@ -27,7 +28,7 @@ class SettingsTest(unittest.TestCase):
 
 class FoundationTest(unittest.TestCase):
     def test_migration_and_seed_replay(self):
-        self.assertEqual(ready()["schema_revision"], "0001_fde_foundation")
+        self.assertEqual(ready()["schema_revision"], expected_revision())
         seed()
         seed()
         self.assertEqual([s["id"] for s in summary()["samples"]], ["brief", "help", "practice"])

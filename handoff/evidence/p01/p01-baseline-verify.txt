@@ -1,0 +1,2 @@
+P01 start: branch p01/organizations-circles-projects at faee04db064ac83579dd9f2419d27998e29fa016 (tag p00-closure)
+P00 closure Repomix SHA-256 36159df2bbe846c245a536aaab5c0a44bd97ad7790744e4e06689ba23b122519 - verified OK 2026-12-14 against release p00-closure

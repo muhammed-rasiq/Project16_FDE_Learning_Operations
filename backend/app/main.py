@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db import engine, settings
+from app.schema import expected_revision
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 log = logging.getLogger("operations")
@@ -40,7 +41,7 @@ def ready():
     try:
         with engine.connect() as connection:
             revision = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
-        if revision == "0001_fde_foundation":
+        if revision == expected_revision():
             return {"status": "ready", "schema_revision": revision}
     except SQLAlchemyError:
         pass
@@ -52,7 +53,7 @@ def summary():
     try:
         with engine.connect() as connection:
             revision = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
-            if revision != "0001_fde_foundation":
+            if revision != expected_revision():
                 return JSONResponse({"error": {"code": "SCHEMA_UNAVAILABLE"}}, status_code=503)
             samples = connection.execute(text(
                 "SELECT id,label FROM foundation_sample ORDER BY id"
