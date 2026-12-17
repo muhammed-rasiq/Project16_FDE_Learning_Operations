@@ -3,6 +3,7 @@
 Each test works inside a transaction that is rolled back, so the shared database
 is left unchanged. Constraint violations run inside savepoints.
 """
+import logging
 import unittest
 import uuid
 
@@ -14,6 +15,8 @@ from sqlalchemy.exc import IntegrityError
 from app.db import engine
 from app.models import Base
 from app.schema import expected_revision
+
+logging.getLogger("alembic").setLevel(logging.WARNING)  # silence autogenerate comparison logging
 
 
 class SchemaScenario:

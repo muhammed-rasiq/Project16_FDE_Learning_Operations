@@ -8,17 +8,22 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app import identity
 from app.db import engine, settings
+from app.errors import ApiError, api_error_handler
 from app.schema import expected_revision
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 log = logging.getLogger("operations")
 app = FastAPI(title="FDE Learning Operations P00", version="0.1.0")
+app.add_exception_handler(ApiError, api_error_handler)
+app.include_router(identity.router)
 
 
 @app.middleware("http")
 async def correlation(request, call_next):
-    identifier = str(uuid4())
+    request.state.correlation_id = uuid4()
+    identifier = str(request.state.correlation_id)
     started = perf_counter()
     response = await call_next(request)
     response.headers["X-Correlation-ID"] = identifier
