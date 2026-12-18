@@ -62,7 +62,7 @@ def _membership_detail(connection, org_id, membership_id):
         raise ApiError(404, "NOT_FOUND")
     roles = connection.execute(text(f"""
         SELECT g.id, g.role, g.scope_type, g.scope_id, g.valid_from, g.version,
-               COALESCE(c.key, pr.external_key) AS scope_label
+               COALESCE(c.name, pr.external_key || ' ' || pr.title) AS scope_label
         FROM role_grant g
         LEFT JOIN circle c ON c.org_id = g.org_id AND c.id = g.circle_id
         LEFT JOIN project_ref pr ON pr.org_id = g.org_id AND pr.id = g.project_ref_id

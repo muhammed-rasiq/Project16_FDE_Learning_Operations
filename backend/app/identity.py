@@ -174,7 +174,7 @@ def capabilities(session: SessionContext = Depends(require_session)):
         granted.append("projects.manage_assigned")
     return {
         "principal": {"display_name": session.display_name},
-        "organization": {"key": session.org_key, "name": session.org_name},
+        "organization": {"id": str(session.org_id), "key": session.org_key, "name": session.org_name},
         "roles": [{"role": r["role"], "scope_type": r["scope_type"], "scope_id": str(r["scope_id"])}
                   for r in roles],
         "circles": [{"id": str(c["id"]), "key": c["key"], "name": c["name"], "role": c["role"]} for c in circles],
