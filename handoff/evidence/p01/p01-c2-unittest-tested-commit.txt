@@ -1,0 +1,47 @@
+test_duplicate_probe_attempt_preserves_completion (test_foundation.FoundationTest.test_duplicate_probe_attempt_preserves_completion) ... ok
+test_migration_and_seed_replay (test_foundation.FoundationTest.test_migration_and_seed_replay) ... ok
+test_live_mode_or_remote_host_denied (test_foundation.SettingsTest.test_live_mode_or_remote_host_denied) ... ok
+test_missing_credentials_denied (test_foundation.SettingsTest.test_missing_credentials_denied) ... ok
+test_invite_two_learners_change_facilitator_scope_and_audit_matches (test_p01_api.F01EnrollmentAndFacilitatorScope.test_invite_two_learners_change_facilitator_scope_and_audit_matches) ... ok
+test_facilitator_handoff_keeps_history (test_p01_api.H01RotationAndTransfer.test_facilitator_handoff_keeps_history) ... ok
+test_member_in_two_circles_keeps_independent_project_grants (test_p01_api.H01RotationAndTransfer.test_member_in_two_circles_keeps_independent_project_grants) ... ok
+test_transfer_moves_circle_access_but_no_project_or_coaching_access (test_p01_api.H01RotationAndTransfer.test_transfer_moves_circle_access_but_no_project_or_coaching_access) ... ok
+test_grant_retry_changes_version_once (test_p01_api.I01IdempotencyAndOwnership.test_grant_retry_changes_version_once) ... ok
+test_identical_retry_replays_and_changed_retry_is_rejected (test_p01_api.I01IdempotencyAndOwnership.test_identical_retry_replays_and_changed_retry_is_rejected) ... ok
+test_invalid_input_is_rejected_without_echo (test_p01_api.I01IdempotencyAndOwnership.test_invalid_input_is_rejected_without_echo) ... ok
+test_stale_membership_version_and_last_admin_are_refused (test_p01_api.I01IdempotencyAndOwnership.test_stale_membership_version_and_last_admin_are_refused) ... ok
+test_wrong_org_references_are_rejected_without_change (test_p01_api.I01IdempotencyAndOwnership.test_wrong_org_references_are_rejected_without_change) ... ok
+test_learner_cannot_use_admin_routes_and_attempt_is_audited (test_p01_api.S01Isolation.test_learner_cannot_use_admin_routes_and_attempt_is_audited) ... ok
+test_learner_circle_view_is_limited_to_own_circles (test_p01_api.S01Isolation.test_learner_circle_view_is_limited_to_own_circles) ... ok
+test_learner_sees_only_granted_references_and_hidden_ones_do_not_leak (test_p01_api.S01Isolation.test_learner_sees_only_granted_references_and_hidden_ones_do_not_leak) ... ok
+test_other_org_ids_behave_exactly_like_missing_ids (test_p01_api.S01Isolation.test_other_org_ids_behave_exactly_like_missing_ids) ... ok
+test_removed_project_grant_fails_next_request (test_p01_api.S02RevocationInSession.test_removed_project_grant_fails_next_request) ... ok
+test_revoked_project_owner_loses_write_on_next_request (test_p01_api.S02RevocationInSession.test_revoked_project_owner_loses_write_on_next_request) ... ok
+test_suspended_member_session_stops (test_p01_api.S02RevocationInSession.test_suspended_member_session_stops) ... ok
+test_admin_has_no_coaching_rights (test_p01_fixtures.S1FixtureTest.test_admin_has_no_coaching_rights) ... ok
+test_dual_scope_facts (test_p01_fixtures.S1FixtureTest.test_dual_scope_facts) ... ok
+test_second_load_creates_nothing (test_p01_fixtures.S1FixtureTest.test_second_load_creates_nothing) ... ok
+test_colliding_external_keys_are_separate_per_org (test_p01_schema.P01SchemaTest.test_colliding_external_keys_are_separate_per_org) ... ok
+test_cross_org_circle_membership_rejected (test_p01_schema.P01SchemaTest.test_cross_org_circle_membership_rejected) ... ok
+test_cross_org_project_grant_rejected (test_p01_schema.P01SchemaTest.test_cross_org_project_grant_rejected) ... ok
+test_database_is_at_expected_head (test_p01_schema.P01SchemaTest.test_database_is_at_expected_head) ... ok
+test_invalid_enumerations_rejected (test_p01_schema.P01SchemaTest.test_invalid_enumerations_rejected) ... ok
+test_models_match_migrated_schema (test_p01_schema.P01SchemaTest.test_models_match_migrated_schema) ... ok
+test_one_active_circle_membership_per_person (test_p01_schema.P01SchemaTest.test_one_active_circle_membership_per_person) ... ok
+test_one_active_role_per_scope_with_history (test_p01_schema.P01SchemaTest.test_one_active_role_per_scope_with_history) ... ok
+test_role_grant_scope_must_match_its_object (test_p01_schema.P01SchemaTest.test_role_grant_scope_must_match_its_object) ... ok
+test_admin_capabilities_come_from_role_grant (test_p01_session.SessionTest.test_admin_capabilities_come_from_role_grant) ... ok
+test_expired_session_is_denied (test_p01_session.SessionTest.test_expired_session_is_denied) ... ok
+test_failed_sign_in_reveals_nothing (test_p01_session.SessionTest.test_failed_sign_in_reveals_nothing) ... ok
+test_inactive_membership_cannot_sign_in (test_p01_session.SessionTest.test_inactive_membership_cannot_sign_in) ... ok
+test_requests_without_session_are_denied (test_p01_session.SessionTest.test_requests_without_session_are_denied) ... ok
+test_revoked_role_disappears_on_next_request (test_p01_session.SessionTest.test_revoked_role_disappears_on_next_request) ... ok
+test_sign_in_is_audited_with_response_correlation_id (test_p01_session.SessionTest.test_sign_in_is_audited_with_response_correlation_id) ... ok
+test_sign_in_sets_httponly_session_and_returns_capabilities (test_p01_session.SessionTest.test_sign_in_sets_httponly_session_and_returns_capabilities) ... ok
+test_suspended_membership_blocks_next_request (test_p01_session.SessionTest.test_suspended_membership_blocks_next_request) ... ok
+test_writes_require_matching_csrf_token (test_p01_session.SessionTest.test_writes_require_matching_csrf_token) ... ok
+
+----------------------------------------------------------------------
+Ran 42 tests in 15.400s
+
+OK

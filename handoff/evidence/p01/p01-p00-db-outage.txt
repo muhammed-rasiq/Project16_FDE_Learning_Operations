@@ -1,0 +1,30 @@
+live:
+HTTP/1.1 200 OK
+date: Fri, 18 Dec 2026 12:13:59 GMT
+server: uvicorn
+content-length: 18
+content-type: application/json
+x-correlation-id: 376863ef-6e5e-484d-bb8b-18d50c37edfa
+cache-control: no-store
+
+{"status":"alive"}
+ready:
+HTTP/1.1 503 Service Unavailable
+date: Fri, 18 Dec 2026 12:13:59 GMT
+server: uvicorn
+content-length: 64
+content-type: application/json
+x-correlation-id: 0bacd267-0125-4f19-843a-090b86570b89
+cache-control: no-store
+
+{"status":"unavailable","code":"SCHEMA_OR_DATABASE_UNAVAILABLE"}
+recovered:
+HTTP/1.1 200 OK
+date: Fri, 18 Dec 2026 12:14:21 GMT
+server: uvicorn
+content-length: 57
+content-type: application/json
+x-correlation-id: f937c2c6-58cf-4e72-bc16-eaf49df2d9a0
+cache-control: no-store
+
+{"status":"ready","schema_revision":"0002_p01_org_scope"}

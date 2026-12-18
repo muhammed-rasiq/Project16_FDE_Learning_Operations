@@ -1,0 +1,19 @@
+PRE · Fresh S1 world and expected schema
+run 3f752d · 2026-12-18T12:11:47.303611+00:00
+
+A1: POST /api/v1/session/dev-sign-in  body={"subject": "a1", "org_key": "alpha"}
+   -> 200 {"principal": {"display_name": "A1 Admin"}, "organization": {"key": "alpha", "name": "Org Alpha"}, "csrf_token": "<redacted>", "expires_at": "2026-12-18T20:11:47.648967+00:00"}
+A1: GET /health/ready
+   -> 200 {"status": "ready", "schema_revision": "0002_p01_org_scope"}
+[PASS] readiness at 0002_p01_org_scope
+A1: GET /api/v1/admin/memberships
+   -> 200 {"items": [{"id": "efbfedcd-6d59-49b5-bb98-3079944212a1", "display_name": "A1 Admin", "subject": "a1", "status": "active", "version": 1, "created_at": "2026-12-18T12:03:34.674424+00:00", "updated_at": "2026-12-18T12:03:34.674424+00:00"}, {"id": "40749f10-f593-4b18-82f3-e7b76a49e818", "display_name": "F1 Facilitator", "subject": "f1", "status": "active", "version": 1, "created_at": "2026-12-18T12:03:34.674424+00:00", "updated_at": "2026-12-18T12:03:34.674424+00:00"}, {"id": "c8cb1f23-b928-4d5c-874a-d542e5fdbb9b", "display_name": "I1 Invitee", "subject": "i1", "status": "invited", "version": 1, "created_at": "2026-12-18T12:03:34.674424+00:00", "updated_at": "2026-12-18T12:03:34.674424+00:00"}, …
+A1: GET /api/v1/circles
+   -> 200 {"items": [{"id": "2202b236-9b0d-4b0b-a95f-d7d806f38057", "key": "c1", "name": "Circle One", "timezone": "Asia/Kolkata", "cadence": {"weekday": 2, "frequency": "weekly", "local_time": "10:00"}, "cadence_version": 1, "status": "active", "version": 1, "my_access": "manage", "member_count": 2}, {"id": "14ea5164-d168-4966-9f9a-5d011f5db7e1", "key": "c2", "name": "Circle Two", "timezone": "Asia/Kolkata", "cadence": {"weekday": 2, "frequency": "weekly", "local_time": "10:00"}, "cadence_version": 1, "status": "active", "version": 1, "my_access": "manage", "member_count": 2}]}
+A1: GET /api/v1/project-references
+   -> 200 {"items": [{"id": "de7ba845-0fe2-4740-b5e8-98ea2342c903", "source_kind": "synthetic", "external_key": "OPS-1", "title": "BuildOne", "classification": "restricted", "my_access": "manage", "version": 1, "grants": [{"membership_id": "b8940959-52f0-4e37-b230-ffd10ee45356", "display_name": "L1 Learner", "rights": "view", "since": "2026-12-18T12:03:34.674424+00:00"}, {"membership_id": "136d1a15-f228-477c-8ac2-69e95da052aa", "display_name": "L3 Learner", "rights": "view", "since": "2026-12-18T12:03:34.674424+00:00"}]}, {"id": "fe9e6706-b844-4717-8ede-b4f57f92a892", "source_kind": "synthetic", "external_key": "OPS-2", "title": "BuildTwo", "classification": "confidential", "my_access": "manage", "ver …
+L1: POST /api/v1/session/dev-sign-in  body={"subject": "l1", "org_key": "alpha"}
+   -> 200 {"principal": {"display_name": "L1 Learner"}, "organization": {"key": "alpha", "name": "Org Alpha"}, "csrf_token": "<redacted>", "expires_at": "2026-12-18T20:11:48.156377+00:00"}
+L1: GET /api/v1/session/capabilities
+   -> 200 {"principal": {"display_name": "L1 Learner"}, "organization": {"id": "3298a4b7-b54d-443d-8947-b32235089dc4", "key": "alpha", "name": "Org Alpha"}, "roles": [], "circles": [{"id": "2202b236-9b0d-4b0b-a95f-d7d806f38057", "key": "c1", "name": "Circle One", "role": "learner"}], "capabilities": ["projects.view_authorized", "session.read"]}
+[PASS] S1 is fresh (L1 only in c1, 7 Alpha members)

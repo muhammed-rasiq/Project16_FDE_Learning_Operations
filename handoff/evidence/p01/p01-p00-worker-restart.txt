@@ -1,0 +1,12 @@
+ Container fde-learning-operations-worker-1 Restarting 
+ Container fde-learning-operations-worker-1 Started 
+      id       |   state   |         completed_at          
+---------------+-----------+-------------------------------
+ initial-probe | succeeded | 2026-12-18 12:02:52.168515+00
+(1 row)
+
+         last_seen_at          
+-------------------------------
+ 2026-12-18 12:13:48.204711+00
+(1 row)
+

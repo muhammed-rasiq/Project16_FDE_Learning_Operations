@@ -1,0 +1,58 @@
+S01 · Other-org and hidden project ids on list, detail and write
+run 3f752d · 2026-12-18T12:11:49.997836+00:00
+
+# Alpha admin uses a Beta id, then a random id, on GET /api/v1/circles/{}/members
+A1: GET /api/v1/circles/3f8fb380-e920-402d-839f-1a9e9b56f35d/members
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+A1: GET /api/v1/circles/225b43e2-65dc-4e6c-a0f8-631adc76e286/members
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+[PASS] GET /api/v1/circles/{}/members: Beta id answered exactly like a missing id (404)
+# Alpha admin uses a Beta id, then a random id, on POST /api/v1/circles/{}/members
+A1: POST /api/v1/circles/3f8fb380-e920-402d-839f-1a9e9b56f35d/members  body={"membership_id": "b8940959-52f0-4e37-b230-ffd10ee45356"}
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+A1: POST /api/v1/circles/225b43e2-65dc-4e6c-a0f8-631adc76e286/members  body={"membership_id": "b8940959-52f0-4e37-b230-ffd10ee45356"}
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+[PASS] POST /api/v1/circles/{}/members: Beta id answered exactly like a missing id (404)
+# Alpha admin uses a Beta id, then a random id, on PUT /api/v1/project-references/{}/grants
+A1: PUT /api/v1/project-references/0b6159ba-1b69-41e2-89e8-c41a0dcd0543/grants  body={"version": 1, "grants": []}
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+A1: PUT /api/v1/project-references/225b43e2-65dc-4e6c-a0f8-631adc76e286/grants  body={"version": 1, "grants": []}
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+[PASS] PUT /api/v1/project-references/{}/grants: Beta id answered exactly like a missing id (404)
+# Alpha admin uses a Beta id, then a random id, on GET /api/v1/admin/memberships/{}
+A1: GET /api/v1/admin/memberships/92bfa2b6-c646-4f5d-89a8-9e943ff55ed8
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+A1: GET /api/v1/admin/memberships/225b43e2-65dc-4e6c-a0f8-631adc76e286
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+[PASS] GET /api/v1/admin/memberships/{}: Beta id answered exactly like a missing id (404)
+# Alpha admin uses a Beta id, then a random id, on PATCH /api/v1/admin/memberships/{}
+A1: PATCH /api/v1/admin/memberships/92bfa2b6-c646-4f5d-89a8-9e943ff55ed8  body={"version": 1, "status": "suspended"}
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+A1: PATCH /api/v1/admin/memberships/225b43e2-65dc-4e6c-a0f8-631adc76e286  body={"version": 1, "status": "suspended"}
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+[PASS] PATCH /api/v1/admin/memberships/{}: Beta id answered exactly like a missing id (404)
+A1: GET /api/v1/project-references
+   -> 200 {"items": [{"id": "de7ba845-0fe2-4740-b5e8-98ea2342c903", "source_kind": "synthetic", "external_key": "OPS-1", "title": "BuildOne", "classification": "restricted", "my_access": "manage", "version": 1, "grants": [{"membership_id": "b8940959-52f0-4e37-b230-ffd10ee45356", "display_name": "L1 Learner", "rights": "view", "since": "2026-12-18T12:03:34.674424+00:00"}, {"membership_id": "136d1a15-f228-477c-8ac2-69e95da052aa", "display_name": "L3 Learner", "rights": "view", "since": "2026-12-18T12:03:34.674424+00:00"}]}, {"id": "fe9e6706-b844-4717-8ede-b4f57f92a892", "source_kind": "synthetic", "external_key": "OPS-2", "title": "BuildTwo", "classification": "confidential", "my_access": "manage", "ver …
+[PASS] Alpha registry lists only Alpha references
+[PASS] Alpha circles list only Alpha circles
+# Learner L1: hidden BuildTwo vs missing id vs visible-without-rights
+L1: GET /api/v1/project-references
+   -> 200 {"items": [{"id": "de7ba845-0fe2-4740-b5e8-98ea2342c903", "source_kind": "synthetic", "external_key": "OPS-1", "title": "BuildOne", "classification": "restricted", "my_access": "view"}]}
+[PASS] L1 sees BuildOne only
+L1: PUT /api/v1/project-references/fe9e6706-b844-4717-8ede-b4f57f92a892/grants  body={"version": 1, "grants": []}
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+L1: PUT /api/v1/project-references/225b43e2-65dc-4e6c-a0f8-631adc76e286/grants  body={"version": 1, "grants": []}
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+[PASS] hidden BuildTwo answered exactly like a missing id
+L1: PUT /api/v1/project-references/de7ba845-0fe2-4740-b5e8-98ea2342c903/grants  body={"version": 1, "grants": []}
+   -> 403 {"error": {"code": "FORBIDDEN"}}
+[PASS] visible BuildOne without manage rights is 403
+L1: GET /api/v1/circles/14ea5164-d168-4966-9f9a-5d011f5db7e1/members
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+[PASS] L1 cannot open c2 roster (not a member)
+B1: GET /api/v1/project-references
+   -> 200 {"items": [{"id": "0b6159ba-1b69-41e2-89e8-c41a0dcd0543", "source_kind": "synthetic", "external_key": "OPS-1", "title": "Beta Operations", "classification": "restricted", "my_access": "manage", "version": 1, "grants": [{"membership_id": "92bfa2b6-c646-4f5d-89a8-9e943ff55ed8", "display_name": "BL1 Learner", "rights": "view", "since": "2026-12-18T12:03:34.674424+00:00"}]}]}
+[PASS] Beta reference unchanged (version and grants)
+B1: GET /api/v1/admin/memberships/92bfa2b6-c646-4f5d-89a8-9e943ff55ed8
+   -> 200 {"id": "92bfa2b6-c646-4f5d-89a8-9e943ff55ed8", "display_name": "BL1 Learner", "subject": "bl1", "status": "active", "version": 1, "created_at": "2026-12-18T12:03:34.674424+00:00", "updated_at": "2026-12-18T12:03:34.674424+00:00", "role_grants": [], "circles": [{"id": "3f8fb380-e920-402d-839f-1a9e9b56f35d", "key": "c1", "name": "Beta Circle One", "role": "learner", "joined_at": "2026-12-18T12:03:34.674424+00:00"}], "project_grants": [{"project_ref_id": "0b6159ba-1b69-41e2-89e8-c41a0dcd0543", "external_key": "OPS-1", "title": "Beta Operations", "rights": "view"}]}
+[PASS] Beta member unchanged

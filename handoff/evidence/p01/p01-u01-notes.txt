@@ -18,3 +18,7 @@ Screenshots:
 8. l1 /admin/members desktop: safe denial message
 9. l1 Projects narrow (393px): BuildOne, no horizontal scroll
 10. l1 /admin/members narrow: safe denial message, readable at 393px
+Validation environment: second clean start (down -v, up --build) at bfd707e; S1 fixture created_total 39, then 0 on re-run (console output); validation script run immediately after on that fresh load.
+Screenshots were taken on the first clean start at 82fec1c (same runtime code as bfd707e).
+p01-u01-a1-members-desktop2.png is an additional capture of the same Members screen.
+Stale-version capture (L3): two status changes were saved (version 3, removed) before the refused third attempt shown on screen.
