@@ -1,0 +1,20 @@
+P01-U01 Browser Notes
+
+Chrome version: 158.0.8127.108
+Desktop width: ~1876px (maximised window)
+Narrow width: 393×852 (Chrome DevTools device mode, iPhone 16)
+
+Keyboard-only sign-in: YES — Tab between Person and Org fields, Enter submits.
+Sign-out ends session: YES
+
+Screenshots:
+1. a1 Members desktop: 7 members with Manage links
+2. a1 L2 grants desktop: status, role grants, circles, project access
+3. a1 Projects desktop: project registry + per-person access editors
+4. a1 Circle One roster desktop: roster with F1 facilitator
+5. Stale version desktop: tab 2 save refused with stale-version message (L3)
+6. a1 Audit desktop: audit log entries with correlation IDs
+7. l1 Projects desktop: BuildOne only, no Members/Audit links
+8. l1 /admin/members desktop: safe denial message
+9. l1 Projects narrow (393px): BuildOne, no horizontal scroll
+10. l1 /admin/members narrow: safe denial message, readable at 393px
