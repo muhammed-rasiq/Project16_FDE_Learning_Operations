@@ -15,8 +15,8 @@ Project: Project16 FDE Learning Operations · Phase: P01 · Discovery checkpoint
 | Affected output / rule / test | Single-facilitator constraint (not added). P01-H01 validates rotation as explicit revoke + grant with history; the P03 facilitator console depends on the answer. |
 | Classification | AFFECTED_WORK_DEFERRED |
 | Development disposition | Several active facilitators permitted; duplicate active grant per person/role/circle refused; single-facilitator enforcement deferred pending decision |
-| Customer decision | UNANSWERED |
-| Owner, date, evidence | — |
+| Customer decision | INTERIM DIRECTION - multiple explicitly authorized facilitators acceptable for the synthetic implementation; no exclusive single-facilitator constraint; final policy to be confirmed before the P03 facilitator console |
+| Owner, date, evidence | Product Lead, 2026-12-19, P01 Senior Engineering Review section 6 |
 | Follow-up/retest / release impact | If "exactly one": add a partial unique index on (org, circle, role = facilitator) and retest P01-F01/H01 before P03 |
 
 ## Phase completion note

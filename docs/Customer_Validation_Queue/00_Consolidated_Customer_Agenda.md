@@ -4,11 +4,11 @@ Project: Project16 FDE Learning Operations
 
 Maintained by: muhammed-rasiq
 
-Validation milestone: Not yet scheduled (no open customer questions in P00)
+Validation milestone: Before P03 facilitator console (CQ-P01-001)
 
 |CQ-ID|Discovered phase|Responsible business function|Decision required|Current **approved** fallback (source)|Business impact|Acceptance/release dependency|Status|Phase-file link|
 |-|-|-|-|-|-|-|-|-|
-|CQ-P01-001|P01|Product Lead / learning owner|One active facilitator per circle, or several?|NONE|Facilitator handoff semantics; P03 facilitator console|Before P03 facilitator console acceptance|UNANSWERED|[P01_Business_Questions.md](P01_Business_Questions.md)|
+|CQ-P01-001|P01|Product Lead / learning owner|One active facilitator per circle, or several?|NONE|Facilitator handoff semantics; P03 facilitator console|Before P03 facilitator console acceptance|OPEN - interim direction recorded 2026-12-19|[P01_Business_Questions.md](P01_Business_Questions.md)|
 
 ## Customer review decisions
 
