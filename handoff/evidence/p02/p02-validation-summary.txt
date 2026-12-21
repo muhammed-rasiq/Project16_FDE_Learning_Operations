@@ -1,6 +1,6 @@
-P02 validation summary · run 71e1e8
-utc 2026-12-21T14:27:10.196680+00:00
-commit 390356e189bb11a697894bbb96a8226885b1b4dd
+P02 validation summary · run 93303e
+utc 2026-12-21T17:20:27.037752+00:00
+commit 91ba435b45f85884620bcff7c5cfb2bb041a45e0
 api http://127.0.0.1:8000
 scenario S2 / seed v1 (fresh load; includes S1)
 

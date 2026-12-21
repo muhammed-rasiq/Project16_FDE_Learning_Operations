@@ -1,8 +1,9 @@
 # P02 Evidence Index
 
-Tested commit: 390356e189bb11a697894bbb96a8226885b1b4dd (tag p02-tested) | Branch: p02/fde-updates-project-pulse | Scenarios: S2 / seed v1 (fresh load, includes S1); P01 regression on S1 / seed v1 (fresh load) | Host: Windows 11, Docker Desktop, Chrome 158.0.8127.108
+Tested commit: 91ba435b45f85884620bcff7c5cfb2bb041a45e0 (tag p02-tested) | Branch: p02/fde-updates-project-pulse | Scenarios: S2 / seed v1 (fresh load, includes S1); P01 regression on S1 / seed v1 (fresh load) | Host: Windows 11, Docker Desktop, Chrome 158.0.8127.108
 
-Each run below used its own clean start (docker compose down -v, up --build) at the tested commit.
+Runs A and B each used their own clean start (docker compose down -v, up --build) at the tested commit; in run A the unit tests ran first, then smoke, then the P01 regression on S1.
+Run C (U01 browser) was done on its own clean start at 390356e. The only change from 390356e to the tested commit is P02-B6, which touches a test input and the validation script's transcript masking, not application code, so the screens are the same.
 
 | Check | Result | Files |
 |---|---|---|
@@ -23,6 +24,7 @@ Each run below used its own clean start (docker compose down -v, up --build) at 
 
 Screenshots: l2 quick share / shared / expanded (narrow); l3 Circle Two, duplicate refused with text kept (narrow); l3 My updates (desktop); l4 audience preview; I01 conflict with text kept; F02 withdrawn (author) and old reference (other person); f1 pulse; a1 pulse refused; stale pulse window.
 
+Repomix secret scan: the first pack at 60ed8c9 excluded 3 files because a negative test input looked like a URL credential; fixed by P02-B6 (no real credential existed). Transcripts mask URL user-info as <user-info>.
 Not exercised in P02: worker-side revocation (no worker jobs; GAP-008). Optional automation scripts/p02_browser_journeys.py was not used for this evidence.
 Registers: docs/gap-analysis/GAP_REGISTER.csv (GAP-007, GAP-008 updated; GAP-009..012 new) | docs/Customer_Validation_Queue/P02_Business_Questions.md (CQ-P02-001)
 Transcripts never contain session cookies or CSRF tokens.

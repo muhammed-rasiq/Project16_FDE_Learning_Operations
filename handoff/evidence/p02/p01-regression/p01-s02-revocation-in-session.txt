@@ -1,23 +1,23 @@
 S02 · Remove a grant during an existing session
-run 4c01a3 · 2026-12-21T14:24:41.410897+00:00
+run 34d6e9 · 2026-12-21T17:26:03.688321+00:00
 
 L3: POST /api/v1/session/dev-sign-in  body={"subject": "l3", "org_key": "alpha"}
-   -> 200 {"principal": {"display_name": "L3 Learner"}, "organization": {"key": "alpha", "name": "Org Alpha"}, "csrf_token": "<redacted>", "expires_at": "2026-12-21T22:24:41.429262+00:00"}
+   -> 200 {"principal": {"display_name": "L3 Learner"}, "organization": {"key": "alpha", "name": "Org Alpha"}, "csrf_token": "<redacted>", "expires_at": "2026-12-22T01:26:03.734979+00:00"}
 L3: GET /api/v1/project-references
-   -> 200 {"items": [{"id": "fb9221e9-bfb5-408d-a59b-01143aedd935", "source_kind": "synthetic", "external_key": "OPS-1", "title": "BuildOne", "classification": "restricted", "my_access": "view"}, {"id": "d831fb2e-2a46-4575-a4d1-3e28783a09fb", "source_kind": "synthetic", "external_key": "OPS-2", "title": "BuildTwo", "classification": "confidential", "my_access": "view"}]}
+   -> 200 {"items": [{"id": "5496b320-e71d-4511-92c3-e9e0bef1196a", "source_kind": "synthetic", "external_key": "OPS-1", "title": "BuildOne", "classification": "restricted", "my_access": "view"}, {"id": "aadf1807-52e0-4c93-880c-32374075bc85", "source_kind": "synthetic", "external_key": "OPS-2", "title": "BuildTwo", "classification": "confidential", "my_access": "view"}]}
 [PASS] L3 (existing session) sees BuildOne and BuildTwo
-A1: PUT /api/v1/project-references/fb9221e9-bfb5-408d-a59b-01143aedd935/grants  body={"version": 1, "grants": [{"membership_id": "aea9b64f-f436-42d0-a233-38ffc4c1af92", "rights": "view"}]}
-   -> 200 {"id": "fb9221e9-bfb5-408d-a59b-01143aedd935", "source_kind": "synthetic", "external_key": "OPS-1", "title": "BuildOne", "classification": "restricted", "my_access": "manage", "version": 2, "grants": [{"membership_id": "aea9b64f-f436-42d0-a233-38ffc4c1af92", "display_name": "L1 Learner", "rights": "view", "since": "2026-12-21T14:23:17.359533+00:00"}]}
+A1: PUT /api/v1/project-references/5496b320-e71d-4511-92c3-e9e0bef1196a/grants  body={"version": 1, "grants": [{"membership_id": "8d829cab-0c8f-48c2-8fa2-943e8bb1edd3", "rights": "view"}]}
+   -> 200 {"id": "5496b320-e71d-4511-92c3-e9e0bef1196a", "source_kind": "synthetic", "external_key": "OPS-1", "title": "BuildOne", "classification": "restricted", "my_access": "manage", "version": 2, "grants": [{"membership_id": "8d829cab-0c8f-48c2-8fa2-943e8bb1edd3", "display_name": "L1 Learner", "rights": "view", "since": "2026-12-21T17:25:44.906511+00:00"}]}
 [PASS] admin removed L3's BuildOne grant
 L3: GET /api/v1/project-references
-   -> 200 {"items": [{"id": "d831fb2e-2a46-4575-a4d1-3e28783a09fb", "source_kind": "synthetic", "external_key": "OPS-2", "title": "BuildTwo", "classification": "confidential", "my_access": "view"}]}
+   -> 200 {"items": [{"id": "aadf1807-52e0-4c93-880c-32374075bc85", "source_kind": "synthetic", "external_key": "OPS-2", "title": "BuildTwo", "classification": "confidential", "my_access": "view"}]}
 [PASS] L3's very next request no longer lists BuildOne
 # Revoke F1's facilitator grant while F1's session is open
-A1: PATCH /api/v1/admin/memberships/4bab9e10-e76f-4e8e-bef2-fb8c9a5619c2  body={"version": 2, "revoke_role_grant_ids": ["5840ea7d-7dc4-4282-8ee1-f5069b1133d1"]}
-   -> 200 {"id": "4bab9e10-e76f-4e8e-bef2-fb8c9a5619c2", "display_name": "F1 Facilitator", "subject": "f1", "status": "active", "version": 3, "created_at": "2026-12-21T14:23:17.359533+00:00", "updated_at": "2026-12-21T14:24:41.543208+00:00", "role_grants": [], "circles": [], "project_grants": []}
-F1: GET /api/v1/circles/7d0dde81-2546-406d-b7be-3698587ededb/members
+A1: PATCH /api/v1/admin/memberships/a2b66db3-a6d5-4072-bdd6-9b440725bb9a  body={"version": 2, "revoke_role_grant_ids": ["ef7aad52-6cc6-4f92-b164-5ae9e9ee2a8d"]}
+   -> 200 {"id": "a2b66db3-a6d5-4072-bdd6-9b440725bb9a", "display_name": "F1 Facilitator", "subject": "f1", "status": "active", "version": 3, "created_at": "2026-12-21T17:25:44.906511+00:00", "updated_at": "2026-12-21T17:26:03.849746+00:00", "role_grants": [], "circles": [], "project_grants": []}
+F1: GET /api/v1/circles/8d803c34-f4f0-4b4b-99c5-de8408501af7/members
    -> 404 {"error": {"code": "NOT_FOUND"}}
 [PASS] F1's next request to the c2 roster is refused
 F1: GET /api/v1/session/capabilities
-   -> 200 {"principal": {"display_name": "F1 Facilitator"}, "organization": {"id": "4555b31c-1cba-4f25-ba00-dca32ed5978f", "key": "alpha", "name": "Org Alpha"}, "roles": [], "circles": [], "capabilities": ["projects.view_authorized", "session.read"]}
+   -> 200 {"principal": {"display_name": "F1 Facilitator"}, "organization": {"id": "399d4b4d-0cb7-45c8-8a7f-70dbb0bae16b", "key": "alpha", "name": "Org Alpha"}, "roles": [], "circles": [], "capabilities": ["projects.view_authorized", "session.read"]}
 [PASS] F1's capabilities no longer show a facilitator role

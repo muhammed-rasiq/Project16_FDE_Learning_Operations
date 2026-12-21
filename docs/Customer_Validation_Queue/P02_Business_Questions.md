@@ -1,6 +1,6 @@
 # P02 — Business Questions
 
-Project: Project16 FDE Learning Operations · Phase: P02 · Discovery checkpoint: 390356e189bb11a697894bbb96a8226885b1b4dd
+Project: Project16 FDE Learning Operations · Phase: P02 · Discovery checkpoint: 91ba435b45f85884620bcff7c5cfb2bb041a45e0
 
 ## CQ-P02-001 — What period is one check-in "window"?
 
