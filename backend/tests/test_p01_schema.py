@@ -8,13 +8,15 @@ import unittest
 import uuid
 
 from alembic.autogenerate import compare_metadata
+from alembic.config import Config
 from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.db import engine
 from app.models import Base
-from app.schema import expected_revision
+from app.schema import ALEMBIC_INI, expected_revision
 
 logging.getLogger("alembic").setLevel(logging.WARNING)  # silence autogenerate comparison logging
 
@@ -76,7 +78,10 @@ class P01SchemaTest(unittest.TestCase):
     def test_database_is_at_expected_head(self):
         revision = self.connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
         self.assertEqual(revision, expected_revision())
-        self.assertEqual(revision, "0002_p01_org_scope")
+        # P01's migration must stay in the applied history as later phases add revisions.
+        scripts = ScriptDirectory.from_config(Config(str(ALEMBIC_INI)))
+        history = {script.revision for script in scripts.walk_revisions()}
+        self.assertIn("0002_p01_org_scope", history)
 
     def test_models_match_migrated_schema(self):
         diff = compare_metadata(MigrationContext.configure(self.connection), Base.metadata)

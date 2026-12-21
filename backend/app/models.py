@@ -1,12 +1,12 @@
-"""SQLAlchemy 2 models for the P01 organization scope (migration 0002_p01_org_scope).
+"""SQLAlchemy 2 models for P01 (0002_p01_org_scope) and P02 (0003_p02_checkins).
 
 The migration is the source of truth for the schema; tests compare these models
 against the migrated database so the two cannot drift silently.
 """
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import (CheckConstraint, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer,
+from sqlalchemy import (CheckConstraint, Date, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer,
                         PrimaryKeyConstraint, Text, UniqueConstraint, text)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -267,3 +267,95 @@ class AppSession(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=NOW)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# ---- P02 (migration 0003_p02_checkins) ----------------------------------------
+
+INTENT_VALUES = "('learning','achievement','help','discussion','experience')"
+
+
+class Checkin(Base):
+    __tablename__ = "checkin"
+    __table_args__ = (
+        UniqueConstraint("org_id", "id", name="uq_checkin_org_id"),
+        ForeignKeyConstraint(["org_id", "circle_id"], ["circle.org_id", "circle.id"],
+                             name="fk_checkin_circle", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["org_id", "project_ref_id"], ["project_ref.org_id", "project_ref.id"],
+                             name="fk_checkin_project_ref", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["org_id", "author_principal_id"], ["membership.org_id", "membership.principal_id"],
+                             name="fk_checkin_author_membership", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["org_id", "latest_revision_id"], ["checkin_revision.org_id", "checkin_revision.id"],
+                             name="fk_checkin_latest_revision", ondelete="RESTRICT", use_alter=True),
+        CheckConstraint("status IN ('draft','submitted','corrected','withdrawn')", name="ck_checkin_status"),
+        CheckConstraint("(status = 'withdrawn') = (withdrawn_at IS NOT NULL)", name="ck_checkin_withdrawn"),
+        CheckConstraint("version > 0", name="ck_checkin_version"),
+        Index("uq_checkin_live_project", "org_id", "circle_id", "author_principal_id", "window_key", "project_ref_id",
+              unique=True, postgresql_where=text("status <> 'withdrawn' AND project_ref_id IS NOT NULL")),
+        Index("uq_checkin_live_general", "org_id", "circle_id", "author_principal_id", "window_key",
+              unique=True, postgresql_where=text("status <> 'withdrawn' AND project_ref_id IS NULL")),
+        Index("ix_checkin_circle_window", "org_id", "circle_id", "window_key"),
+        Index("ix_checkin_author_updated", "org_id", "author_principal_id", "updated_at", "id"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    circle_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    project_ref_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    author_principal_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    window_key: Mapped[date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(Text, server_default=text("'draft'"))
+    latest_revision_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    version: Mapped[int] = _version()
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=NOW)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=NOW)
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class CheckinRevision(Base):
+    __tablename__ = "checkin_revision"
+    __table_args__ = (
+        UniqueConstraint("org_id", "id", name="uq_checkin_revision_org_id"),
+        UniqueConstraint("checkin_id", "revision_number", name="uq_checkin_revision_number"),
+        UniqueConstraint("previous_revision_id", name="uq_checkin_revision_previous"),
+        ForeignKeyConstraint(["org_id", "checkin_id"], ["checkin.org_id", "checkin.id"],
+                             name="fk_checkin_revision_checkin", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["org_id", "previous_revision_id"], ["checkin_revision.org_id", "checkin_revision.id"],
+                             name="fk_checkin_revision_previous"),  # NO ACTION: checked per statement
+        CheckConstraint("summary ~ '[^[:space:]]' AND char_length(summary) <= 280", name="ck_checkin_revision_summary"),
+        CheckConstraint("detail IS NULL OR char_length(detail) <= 4000", name="ck_checkin_revision_detail"),
+        CheckConstraint(f"intent IS NULL OR intent IN {INTENT_VALUES}", name="ck_checkin_revision_intent"),
+        CheckConstraint("visibility IN ('circle','private')", name="ck_checkin_revision_visibility"),
+        CheckConstraint("(revision_number = 1) = (previous_revision_id IS NULL)", name="ck_checkin_revision_chain"),
+        CheckConstraint("revision_number > 0", name="ck_checkin_revision_number"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    checkin_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    previous_revision_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    revision_number: Mapped[int] = mapped_column(Integer)
+    summary: Mapped[str] = mapped_column(Text)
+    detail: Mapped[str | None] = mapped_column(Text)
+    intent: Mapped[str | None] = mapped_column(Text)
+    visibility: Mapped[str] = mapped_column(Text, server_default=text("'circle'"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=NOW)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ScopedEvidenceRef(Base):
+    __tablename__ = "scoped_evidence_ref"
+    __table_args__ = (
+        ForeignKeyConstraint(["org_id", "revision_id"], ["checkin_revision.org_id", "checkin_revision.id"],
+                             name="fk_scoped_evidence_ref_revision", ondelete="RESTRICT"),
+        CheckConstraint("type IN ('repository_link')", name="ck_scoped_evidence_ref_type"),
+        CheckConstraint("opaque_reference ~ '^https://[^\\s@/]+(/[^\\s]*)?$' AND char_length(opaque_reference) <= 2048",
+                        name="ck_scoped_evidence_ref_link"),
+        CheckConstraint("classification IN ('internal','restricted','confidential')",
+                        name="ck_scoped_evidence_ref_classification"),
+        Index("ix_scoped_evidence_ref_revision", "org_id", "revision_id"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    revision_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    type: Mapped[str] = mapped_column(Text, server_default=text("'repository_link'"))
+    opaque_reference: Mapped[str] = mapped_column(Text)
+    classification: Mapped[str] = mapped_column(Text, server_default=text("'restricted'"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=NOW)

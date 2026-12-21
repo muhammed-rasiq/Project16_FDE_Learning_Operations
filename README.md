@@ -13,7 +13,7 @@ docker compose up --build -d
 docker compose ps -a
 ```
 
-Open http://127.0.0.1:3000. Allow a worker poll before running the smoke test. Expect migration revision 0001_fde_foundation, three synthetic scenario rows, an active worker and one successful probe. API liveness and readiness are on http://127.0.0.1:8000. The database is private to the Compose network.
+Open http://127.0.0.1:3000. Allow a worker poll before running the smoke test. Expect the current migration head (EXPECTED_REVISION in scripts/smoke.py), three synthetic scenario rows, an active worker and one successful probe. API liveness and readiness are on http://127.0.0.1:8000. The database is private to the Compose network.
 
 ```sh
 python3 scripts/smoke.py

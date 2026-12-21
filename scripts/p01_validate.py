@@ -19,6 +19,8 @@ import uuid
 from http.cookiejar import CookieJar
 from pathlib import Path
 
+from smoke import EXPECTED_REVISION  # same directory; one place to update per migration
+
 SECRET_KEYS = {"csrf_token"}
 
 
@@ -108,7 +110,9 @@ def main():
     r.begin("PRE", "Fresh S1 world and expected schema")
     a1 = Person(r, "A1", "a1", "alpha")
     ready = a1.call("GET", "/health/ready")
-    r.expect("readiness at 0002_p01_org_scope", ready[0] == 200 and ready[1]["schema_revision"] == "0002_p01_org_scope")
+    # Later phases add migrations; P01 checks still run as a regression against the current head.
+    r.expect(f"readiness at {EXPECTED_REVISION}",
+             ready[0] == 200 and ready[1]["schema_revision"] == EXPECTED_REVISION)
     members = {m["subject"]: m for m in a1.call("GET", "/api/v1/admin/memberships")[1]["items"]}
     circles = {c["key"]: c["id"] for c in a1.call("GET", "/api/v1/circles")[1]["items"]}
     projects = {p["external_key"]: p for p in a1.call("GET", "/api/v1/project-references")[1]["items"]}

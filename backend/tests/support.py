@@ -140,6 +140,12 @@ class DataFactory:
         tables_by_org = ["audit_event", "idempotency_record", "project_grant", "role_grant", "circle_member",
                          "project_ref", "circle"]
         with engine.begin() as connection:
+            if self.orgs:  # P02 append-only rows may be purged only by explicit test cleanup
+                connection.execute(text("SELECT set_config('fde.allow_purge', 'on', true)"))
+                connection.execute(text("UPDATE checkin SET latest_revision_id = NULL WHERE org_id = ANY(:o)"),
+                                   {"o": self.orgs})
+                for table in ("scoped_evidence_ref", "checkin_revision", "checkin"):
+                    connection.execute(text(f"DELETE FROM {table} WHERE org_id = ANY(:o)"), {"o": self.orgs})
             if self.principals:
                 connection.execute(text("DELETE FROM app_session WHERE principal_id = ANY(:p)"),
                                    {"p": self.principals})
