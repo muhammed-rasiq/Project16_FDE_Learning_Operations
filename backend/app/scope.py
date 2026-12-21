@@ -1,4 +1,4 @@
-"""Deny-by-default scope service for P01.
+"""Deny-by-default scope service (P01, extended additively in P02).
 
 Every check takes the caller's organization and principal and reads the
 *current* grants from the database, so a revoked grant stops access on the next
@@ -130,3 +130,20 @@ def visible_project_ids(connection, org_id, principal_id) -> dict[uuid.UUID, str
     """), {"o": org_id, "p": principal_id}):
         visible[row.project_ref_id] = "manage"
     return visible
+
+
+# ---- P02: circle participation -------------------------------------------------
+
+def circle_participation(connection, org_id, principal_id, circle_id):
+    """Return 'facilitator', 'mentor', 'member' or None.
+
+    Unlike circle_access, organization administration is NOT participation: an org admin
+    without a circle role neither posts check-ins in, nor reads the contributions of, that circle.
+    """
+    for role in ("facilitator", "mentor"):
+        if has_role(connection, org_id, principal_id, role, circle_id):
+            return role
+    member = connection.execute(text(
+        "SELECT 1 FROM circle_member WHERE org_id = :o AND circle_id = :c AND principal_id = :p AND left_at IS NULL"
+    ), {"o": org_id, "c": circle_id, "p": principal_id}).first()
+    return "member" if member else None

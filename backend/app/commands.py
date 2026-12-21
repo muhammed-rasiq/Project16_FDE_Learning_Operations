@@ -28,6 +28,11 @@ CONFLICT_CONSTRAINTS = {
     "uq_circle_member_active": "ALREADY_IN_CIRCLE",
     "uq_role_grant_active": "GRANT_ALREADY_ACTIVE",
     "uq_project_grant_active": "GRANT_ALREADY_ACTIVE",
+    # P02: concurrent creates in one window, and two edits from the same base revision.
+    "uq_checkin_live_project": "CHECKIN_EXISTS",
+    "uq_checkin_live_general": "CHECKIN_EXISTS",
+    "uq_checkin_revision_previous": "REVISION_CONFLICT",
+    "uq_checkin_revision_number": "REVISION_CONFLICT",
 }
 
 
