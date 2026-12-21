@@ -98,6 +98,14 @@ class P02SchemaTest(unittest.TestCase):
         self.assertRejected(self.execute, "UPDATE checkin_revision SET visibility='private' WHERE id=:r", r=r)
         self.assertRejected(self.execute, "DELETE FROM checkin_revision WHERE id=:r", r=r)
 
+    def test_revision_links_stay_within_one_checkin(self):
+        a, b = self.checkin(), self.checkin(project=self.s.p_alpha)
+        ra, rb = self.revision(a), self.revision(b)
+        self.assertRejected(self.revision, a, 2, rb)                       # previous from another check-in
+        self.assertRejected(self.execute, "UPDATE checkin SET latest_revision_id=:r WHERE id=:k", r=rb, k=a)
+        self.execute("UPDATE checkin SET latest_revision_id=:r WHERE id=:k", r=ra, k=a)
+        self.revision(a, 2, ra)                                            # own chain is accepted
+
     def test_one_live_checkin_per_author_circle_project_window(self):
         self.checkin()
         self.assertRejected(self.checkin)                                  # same general window

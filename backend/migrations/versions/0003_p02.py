@@ -5,7 +5,8 @@
   so two edits based on the same previous revision cannot both succeed.
 - scoped_evidence_ref holds an opaque reference (a plain https repository link in P02, never fetched)
   with the classification recorded at the use site; also immutable.
-- Composite (org_id, id) foreign keys, as in P01, keep every link inside one organization.
+- Composite (org_id, id) foreign keys, as in P01, keep every link inside one organization; the previous and
+  latest revision links also include the check-in id, so both always belong to the same check-in.
 
 Rows can only be deleted when the session explicitly sets fde.allow_purge = 'on' (test cleanup).
 """
@@ -83,12 +84,14 @@ def upgrade():
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("now()")),
         sa.Column("submitted_at", sa.DateTime(timezone=True), nullable=True),
         sa.UniqueConstraint("org_id", "id", name="uq_checkin_revision_org_id"),
+        # Target for same-check-in links: previous and latest revisions must belong to the same check-in.
+        sa.UniqueConstraint("org_id", "checkin_id", "id", name="uq_checkin_revision_checkin_id"),
         sa.UniqueConstraint("checkin_id", "revision_number", name="uq_checkin_revision_number"),
         sa.UniqueConstraint("previous_revision_id", name="uq_checkin_revision_previous"),
         sa.ForeignKeyConstraint(["org_id", "checkin_id"], ["checkin.org_id", "checkin.id"],
                                 name="fk_checkin_revision_checkin", ondelete="RESTRICT"),
-        sa.ForeignKeyConstraint(["org_id", "previous_revision_id"],
-                                ["checkin_revision.org_id", "checkin_revision.id"],
+        sa.ForeignKeyConstraint(["org_id", "checkin_id", "previous_revision_id"],
+                                ["checkin_revision.org_id", "checkin_revision.checkin_id", "checkin_revision.id"],
                                 name="fk_checkin_revision_previous"),  # NO ACTION: checked per statement
         sa.CheckConstraint(SUMMARY_CHECK, name="ck_checkin_revision_summary"),
         sa.CheckConstraint("detail IS NULL OR char_length(detail) <= 4000", name="ck_checkin_revision_detail"),
@@ -97,8 +100,9 @@ def upgrade():
         sa.CheckConstraint("(revision_number = 1) = (previous_revision_id IS NULL)", name="ck_checkin_revision_chain"),
         sa.CheckConstraint("revision_number > 0", name="ck_checkin_revision_number"),
     )
+    # The latest revision must be one of this check-in's own revisions.
     op.create_foreign_key("fk_checkin_latest_revision", "checkin", "checkin_revision",
-                          ["org_id", "latest_revision_id"], ["org_id", "id"], ondelete="RESTRICT")
+                          ["org_id", "id", "latest_revision_id"], ["org_id", "checkin_id", "id"], ondelete="RESTRICT")
 
     op.create_table(
         "scoped_evidence_ref",
