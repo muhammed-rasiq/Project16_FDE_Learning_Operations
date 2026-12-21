@@ -1,0 +1,16 @@
+P02 validation summary · run 71e1e8
+utc 2026-12-21T14:27:10.196680+00:00
+commit 390356e189bb11a697894bbb96a8226885b1b4dd
+api http://127.0.0.1:8000
+scenario S2 / seed v1 (fresh load; includes S1)
+
+PRE: PASS (2/2)
+P02-S01: PASS (25/25)
+P02-H02: PASS (13/13)
+P02-F01: PASS (4/4)
+P02-I01: PASS (5/5)
+P02-H01: PASS (7/7)
+P02-F02: PASS (8/8)
+P02-U01 (API side): PASS (7/7)
+
+TOTAL: 71/71 assertions passed

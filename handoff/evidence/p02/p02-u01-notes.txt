@@ -1,0 +1,12 @@
+P02-U01 Browser Notes
+
+Chrome version: 158.0.8127.108
+Desktop width: ~1876px
+Narrow width (device): 393×852 (iPhone 16)
+Validation environment: fresh load (down -v, up --build) at commit 390356e; S2 created_total 64
+
+Steps 1-17 done: YES
+Typed text kept after refusal (step 5) and after conflict (step 10): YES
+No sideways scrolling at narrow width (steps 1-6): YES
+Keyboard-only share with visible focus (step 16): YES
+Anything confusing or worth improving: none observed

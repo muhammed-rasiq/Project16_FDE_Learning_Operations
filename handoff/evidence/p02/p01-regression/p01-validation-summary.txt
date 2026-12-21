@@ -1,0 +1,15 @@
+P01 validation summary · run 4c01a3
+utc 2026-12-21T14:24:41.956930+00:00
+commit 390356e189bb11a697894bbb96a8226885b1b4dd
+api http://127.0.0.1:8000
+scenario S1 / seed v1 (fresh load)
+
+PRE: PASS (2/2)
+P01-F01: PASS (17/17)
+P01-S01: PASS (13/13)
+P01-I01: PASS (10/10)
+P01-S02: PASS (5/5)
+P01-H01: PASS (8/8)
+P01-U01: PASS (6/6)
+
+TOTAL: 61/61 assertions passed

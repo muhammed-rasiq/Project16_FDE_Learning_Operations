@@ -1,0 +1,33 @@
+H01 · Rotate a facilitator, then transfer an engineer across circles
+run 4c01a3 · 2026-12-21T14:24:41.578587+00:00
+
+A1: PATCH /api/v1/admin/memberships/5eacb69d-73ab-48a9-bd88-a91ee37ad587  body={"version": 2, "add_role_grants": [{"role": "facilitator", "scope_id": "32d15ba7-e864-4643-9dce-56077efd3950"}]}
+   -> 200 {"id": "5eacb69d-73ab-48a9-bd88-a91ee37ad587", "display_name": "V1 Validation 4c01a3", "subject": "v1-4c01a3", "status": "active", "version": 3, "created_at": "2026-12-21T14:24:40.496487+00:00", "updated_at": "2026-12-21T14:24:41.589049+00:00", "role_grants": [{"id": "9185f4bf-898b-43dd-8340-deceb8edaa07", "role": "facilitator", "scope_type": "circle", "scope_id": "32d15ba7-e864-4643-9dce-56077efd3950", "scope_label": "Circle One", "valid_from": "2026-12-21T14:24:41.589049+00:00", "version": 1}], "circles": [{"id": "32d15ba7-e864-4643-9dce-56077efd3950", "key": "c1", "name": "Circle One", "role": "learner", "joined_at": "2026-12-21T14:24:40.595177+00:00"}], "project_grants": []}
+[PASS] V1 becomes c1 facilitator
+# Handoff: V1 → V2 through versioned role grants
+A1: PATCH /api/v1/admin/memberships/5eacb69d-73ab-48a9-bd88-a91ee37ad587  body={"version": 3, "revoke_role_grant_ids": ["9185f4bf-898b-43dd-8340-deceb8edaa07"]}
+   -> 200 {"id": "5eacb69d-73ab-48a9-bd88-a91ee37ad587", "display_name": "V1 Validation 4c01a3", "subject": "v1-4c01a3", "status": "active", "version": 4, "created_at": "2026-12-21T14:24:40.496487+00:00", "updated_at": "2026-12-21T14:24:41.622353+00:00", "role_grants": [], "circles": [{"id": "32d15ba7-e864-4643-9dce-56077efd3950", "key": "c1", "name": "Circle One", "role": "learner", "joined_at": "2026-12-21T14:24:40.595177+00:00"}], "project_grants": []}
+A1: PATCH /api/v1/admin/memberships/fc42cbcf-0ae7-497c-be71-3baf095674e2  body={"version": 2, "add_role_grants": [{"role": "facilitator", "scope_id": "32d15ba7-e864-4643-9dce-56077efd3950"}]}
+   -> 200 {"id": "fc42cbcf-0ae7-497c-be71-3baf095674e2", "display_name": "V2 Validation 4c01a3", "subject": "v2-4c01a3", "status": "active", "version": 3, "created_at": "2026-12-21T14:24:40.520556+00:00", "updated_at": "2026-12-21T14:24:41.653352+00:00", "role_grants": [{"id": "f51a1b01-b0fd-463d-90e8-bb0f37bb9fde", "role": "facilitator", "scope_type": "circle", "scope_id": "32d15ba7-e864-4643-9dce-56077efd3950", "scope_label": "Circle One", "valid_from": "2026-12-21T14:24:41.653352+00:00", "version": 1}], "circles": [{"id": "32d15ba7-e864-4643-9dce-56077efd3950", "key": "c1", "name": "Circle One", "role": "learner", "joined_at": "2026-12-21T14:24:40.658196+00:00"}], "project_grants": []}
+A1: GET /api/v1/circles/32d15ba7-e864-4643-9dce-56077efd3950/members
+   -> 200 {"circle": {"id": "32d15ba7-e864-4643-9dce-56077efd3950", "key": "c1", "name": "Circle One", "timezone": "Asia/Kolkata", "cadence": {"weekday": 2, "frequency": "weekly", "local_time": "10:00"}, "cadence_version": 1, "status": "active", "version": 1, "my_access": "manage"}, "items": [{"display_name": "L1 Learner", "role": "learner", "joined_at": "2026-12-21T14:23:17.359533+00:00", "circle_member_id": "ca8a7d91-788f-4efa-82d3-6e38bcae95d1", "membership_id": "aea9b64f-f436-42d0-a233-38ffc4c1af92", "version": 1}, {"display_name": "L3 Learner", "role": "learner", "joined_at": "2026-12-21T14:23:17.359533+00:00", "circle_member_id": "4510a25a-9a74-4001-944f-c56fbadf27fa", "membership_id": "3631d5e4 …
+[PASS] c1 now led by V2 only
+A1: GET /api/v1/audit?limit=200
+   -> 200 {"items": [{"id": "09099f9f-2756-451f-9393-7b9ee3d774e2", "action": "role_grant.grant", "target_type": "role_grant", "target_id": "f51a1b01-b0fd-463d-90e8-bb0f37bb9fde", "target_version": 1, "result": "success", "actor": "A1 Admin", "correlation_id": "431fe036-8b8f-4011-9a52-0f86203078e3", "details": {"role": "facilitator", "scope_id": "32d15ba7-e864-4643-9dce-56077efd3950", "membership_id": "fc42cbcf-0ae7-497c-be71-3baf095674e2"}, "created_at": "2026-12-21T14:24:41.653352+00:00"}, {"id": "7de01d56-e691-4f85-b79b-4550daee06f2", "action": "role_grant.revoke", "target_type": "role_grant", "target_id": "9185f4bf-898b-43dd-8340-deceb8edaa07", "target_version": 2, "result": "success", "actor": "A …
+[PASS] handoff history kept in audit (grant V1, revoke V1, grant V2, plus earlier F1 revoke)
+# Transfer L1 from c1 to c2. c2's members hold BuildTwo; L1 must not inherit it.
+L1: GET /api/v1/project-references
+   -> 200 {"items": [{"id": "fb9221e9-bfb5-408d-a59b-01143aedd935", "source_kind": "synthetic", "external_key": "OPS-1", "title": "BuildOne", "classification": "restricted", "my_access": "view"}]}
+A1: POST /api/v1/circles/7d0dde81-2546-406d-b7be-3698587ededb/members  body={"membership_id": "aea9b64f-f436-42d0-a233-38ffc4c1af92", "transfer_from_circle_id": "32d15ba7-e864-4643-9dce-56077efd3950"}
+   -> 201 {"circle": {"id": "7d0dde81-2546-406d-b7be-3698587ededb", "key": "c2", "name": "Circle Two", "timezone": "Asia/Kolkata", "cadence": {"weekday": 2, "frequency": "weekly", "local_time": "10:00"}, "cadence_version": 1, "status": "active", "version": 1, "my_access": "manage"}, "items": [{"display_name": "L1 Learner", "role": "learner", "joined_at": "2026-12-21T14:24:41.731357+00:00", "circle_member_id": "79908caa-f71d-4664-9f2d-f26aea230f88", "membership_id": "aea9b64f-f436-42d0-a233-38ffc4c1af92", "version": 1}, {"display_name": "L2 Learner", "role": "learner", "joined_at": "2026-12-21T14:23:17.359533+00:00", "circle_member_id": "cccc171b-91ca-437d-a0ee-084549563982", "membership_id": "e68ef455 …
+[PASS] transfer recorded
+L1: GET /api/v1/session/capabilities
+   -> 200 {"principal": {"display_name": "L1 Learner"}, "organization": {"id": "4555b31c-1cba-4f25-ba00-dca32ed5978f", "key": "alpha", "name": "Org Alpha"}, "roles": [], "circles": [{"id": "7d0dde81-2546-406d-b7be-3698587ededb", "key": "c2", "name": "Circle Two", "role": "learner"}], "capabilities": ["projects.view_authorized", "session.read"]}
+[PASS] L1 is now in c2 only
+L1: GET /api/v1/circles/32d15ba7-e864-4643-9dce-56077efd3950/members
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+[PASS] L1 can no longer open c1 roster
+L1: GET /api/v1/project-references
+   -> 200 {"items": [{"id": "fb9221e9-bfb5-408d-a59b-01143aedd935", "source_kind": "synthetic", "external_key": "OPS-1", "title": "BuildOne", "classification": "restricted", "my_access": "view"}]}
+[PASS] L1's projects unchanged (BuildOne only, no BuildTwo)
+[PASS] L1 gained no roles or coaching capability

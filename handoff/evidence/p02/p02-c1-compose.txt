@@ -1,0 +1,5 @@
+NAME                               IMAGE                                                                                             COMMAND                  SERVICE   CREATED              STATUS                        PORTS
+fde-learning-operations-api-1      fde-learning-operations-api                                                                       "uvicorn app.main:ap…"   api       About a minute ago   Up 55 seconds (healthy)       127.0.0.1:8000->8000/tcp
+fde-learning-operations-db-1       postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7   "docker-entrypoint.s…"   db        About a minute ago   Up About a minute (healthy)   5432/tcp
+fde-learning-operations-web-1      fde-learning-operations-web                                                                       "docker-entrypoint.s…"   web       About a minute ago   Up 42 seconds                 127.0.0.1:3000->3000/tcp
+fde-learning-operations-worker-1   fde-learning-operations-worker                                                                    "python -m app.worker"   worker    About a minute ago   Up 56 seconds                 

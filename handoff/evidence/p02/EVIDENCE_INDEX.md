@@ -1,0 +1,28 @@
+# P02 Evidence Index
+
+Tested commit: 390356e189bb11a697894bbb96a8226885b1b4dd (tag p02-tested) | Branch: p02/fde-updates-project-pulse | Scenarios: S2 / seed v1 (fresh load, includes S1); P01 regression on S1 / seed v1 (fresh load) | Host: Windows 11, Docker Desktop, Chrome 158.0.8127.108
+
+Each run below used its own clean start (docker compose down -v, up --build) at the tested commit.
+
+| Check | Result | Files |
+|---|---|---|
+| Baseline (P01 closure b80b91e, Repomix 3b40c11c…5371) | verified | p02-baseline-verify.txt |
+| Run A: unit/integration tests (80) | PASS | p02-c1-unittest.txt |
+| Run A: P00 smoke | PASS | p02-p00-smoke.txt |
+| Run A: P01 regression (61/61) | PASS | p01-regression/p01-validation-summary.txt and P01 transcripts in p01-regression/ |
+| Run B: clean start, S2 fixture twice (64, then 0) | PASS | p02-c1-compose.txt, p02-c1-fixture.txt |
+| Run B: validation summary (71/71) | PASS | p02-validation-summary.txt, p02-preconditions.txt |
+| P02-S01 Pulse across circles with unequal grants | PASS | p02-s01-pulse-unequal-grants.txt |
+| P02-H02 Private reflection never surfaces | PASS | p02-h02-private-reflection.txt |
+| P02-F01 Short summary first, detail later | PASS | p02-f01-quick-then-expand.txt |
+| P02-I01 Two tabs edit one revision concurrently | PASS | p02-i01-concurrent-edit.txt |
+| P02-H01 Async discovery/achievement, no scoring | PASS | p02-h01-async-no-scoring.txt |
+| P02-F02 Withdraw and old reference | PASS | p02-f02-withdraw-old-reference.txt |
+| P02-U01 API side | PASS | p02-u01-api-authoring-path.txt |
+| Run C: P02-U01 browser (17 steps, desktop and 393x852 narrow, keyboard) | PASS | P02_U01_BROWSER_CHECKLIST.md, p02-u01-notes.txt, p02-u01-*.png (13) |
+
+Screenshots: l2 quick share / shared / expanded (narrow); l3 Circle Two, duplicate refused with text kept (narrow); l3 My updates (desktop); l4 audience preview; I01 conflict with text kept; F02 withdrawn (author) and old reference (other person); f1 pulse; a1 pulse refused; stale pulse window.
+
+Not exercised in P02: worker-side revocation (no worker jobs; GAP-008). Optional automation scripts/p02_browser_journeys.py was not used for this evidence.
+Registers: docs/gap-analysis/GAP_REGISTER.csv (GAP-007, GAP-008 updated; GAP-009..012 new) | docs/Customer_Validation_Queue/P02_Business_Questions.md (CQ-P02-001)
+Transcripts never contain session cookies or CSRF tokens.

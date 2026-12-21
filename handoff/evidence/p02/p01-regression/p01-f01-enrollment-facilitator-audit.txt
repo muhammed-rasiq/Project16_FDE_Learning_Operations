@@ -1,0 +1,51 @@
+F01 · Invite two learners and change facilitator effective scope
+run 4c01a3 · 2026-12-21T14:24:40.461472+00:00
+
+A1: POST /api/v1/admin/invitations  body={"subject": "v1-4c01a3", "display_name": "V1 Validation 4c01a3"}
+   -> 201 {"id": "5eacb69d-73ab-48a9-bd88-a91ee37ad587", "display_name": "V1 Validation 4c01a3", "subject": "v1-4c01a3", "status": "invited", "version": 1, "created_at": "2026-12-21T14:24:40.496487+00:00", "updated_at": "2026-12-21T14:24:40.496487+00:00", "role_grants": [], "circles": [], "project_grants": []}
+[PASS] invitation 1 created as invited
+A1: POST /api/v1/admin/invitations  body={"subject": "v2-4c01a3", "display_name": "V2 Validation 4c01a3"}
+   -> 201 {"id": "fc42cbcf-0ae7-497c-be71-3baf095674e2", "display_name": "V2 Validation 4c01a3", "subject": "v2-4c01a3", "status": "invited", "version": 1, "created_at": "2026-12-21T14:24:40.520556+00:00", "updated_at": "2026-12-21T14:24:40.520556+00:00", "role_grants": [], "circles": [], "project_grants": []}
+[PASS] invitation 2 created as invited
+A1: GET /api/v1/admin/invitations
+   -> 200 {"items": [{"id": "a8382ed5-cd26-4cee-89b0-ec89df31fc8d", "display_name": "I1 Invitee", "subject": "i1", "status": "invited", "version": 1, "created_at": "2026-12-21T14:23:17.359533+00:00", "updated_at": "2026-12-21T14:23:17.359533+00:00"}, {"id": "5eacb69d-73ab-48a9-bd88-a91ee37ad587", "display_name": "V1 Validation 4c01a3", "subject": "v1-4c01a3", "status": "invited", "version": 1, "created_at": "2026-12-21T14:24:40.496487+00:00", "updated_at": "2026-12-21T14:24:40.496487+00:00"}, {"id": "fc42cbcf-0ae7-497c-be71-3baf095674e2", "display_name": "V2 Validation 4c01a3", "subject": "v2-4c01a3", "status": "invited", "version": 1, "created_at": "2026-12-21T14:24:40.520556+00:00", "updated_at": "2 …
+[PASS] both invitations listed
+A1: PATCH /api/v1/admin/memberships/5eacb69d-73ab-48a9-bd88-a91ee37ad587  body={"version": 1, "status": "active"}
+   -> 200 {"id": "5eacb69d-73ab-48a9-bd88-a91ee37ad587", "display_name": "V1 Validation 4c01a3", "subject": "v1-4c01a3", "status": "active", "version": 2, "created_at": "2026-12-21T14:24:40.496487+00:00", "updated_at": "2026-12-21T14:24:40.570429+00:00", "role_grants": [], "circles": [], "project_grants": []}
+[PASS] invitation 1 activated (version 2)
+A1: POST /api/v1/circles/32d15ba7-e864-4643-9dce-56077efd3950/members  body={"membership_id": "5eacb69d-73ab-48a9-bd88-a91ee37ad587"}
+   -> 201 {"circle": {"id": "32d15ba7-e864-4643-9dce-56077efd3950", "key": "c1", "name": "Circle One", "timezone": "Asia/Kolkata", "cadence": {"weekday": 2, "frequency": "weekly", "local_time": "10:00"}, "cadence_version": 1, "status": "active", "version": 1, "my_access": "manage"}, "items": [{"display_name": "L1 Learner", "role": "learner", "joined_at": "2026-12-21T14:23:17.359533+00:00", "circle_member_id": "ca8a7d91-788f-4efa-82d3-6e38bcae95d1", "membership_id": "aea9b64f-f436-42d0-a233-38ffc4c1af92", "version": 1}, {"display_name": "L3 Learner", "role": "learner", "joined_at": "2026-12-21T14:23:17.359533+00:00", "circle_member_id": "4510a25a-9a74-4001-944f-c56fbadf27fa", "membership_id": "3631d5e4 …
+[PASS] learner 1 enrolled in c1
+A1: PATCH /api/v1/admin/memberships/fc42cbcf-0ae7-497c-be71-3baf095674e2  body={"version": 1, "status": "active"}
+   -> 200 {"id": "fc42cbcf-0ae7-497c-be71-3baf095674e2", "display_name": "V2 Validation 4c01a3", "subject": "v2-4c01a3", "status": "active", "version": 2, "created_at": "2026-12-21T14:24:40.520556+00:00", "updated_at": "2026-12-21T14:24:40.633890+00:00", "role_grants": [], "circles": [], "project_grants": []}
+[PASS] invitation 2 activated (version 2)
+A1: POST /api/v1/circles/32d15ba7-e864-4643-9dce-56077efd3950/members  body={"membership_id": "fc42cbcf-0ae7-497c-be71-3baf095674e2"}
+   -> 201 {"circle": {"id": "32d15ba7-e864-4643-9dce-56077efd3950", "key": "c1", "name": "Circle One", "timezone": "Asia/Kolkata", "cadence": {"weekday": 2, "frequency": "weekly", "local_time": "10:00"}, "cadence_version": 1, "status": "active", "version": 1, "my_access": "manage"}, "items": [{"display_name": "L1 Learner", "role": "learner", "joined_at": "2026-12-21T14:23:17.359533+00:00", "circle_member_id": "ca8a7d91-788f-4efa-82d3-6e38bcae95d1", "membership_id": "aea9b64f-f436-42d0-a233-38ffc4c1af92", "version": 1}, {"display_name": "L3 Learner", "role": "learner", "joined_at": "2026-12-21T14:23:17.359533+00:00", "circle_member_id": "4510a25a-9a74-4001-944f-c56fbadf27fa", "membership_id": "3631d5e4 …
+[PASS] learner 2 enrolled in c1
+A1: GET /api/v1/admin/memberships/4bab9e10-e76f-4e8e-bef2-fb8c9a5619c2
+   -> 200 {"id": "4bab9e10-e76f-4e8e-bef2-fb8c9a5619c2", "display_name": "F1 Facilitator", "subject": "f1", "status": "active", "version": 1, "created_at": "2026-12-21T14:23:17.359533+00:00", "updated_at": "2026-12-21T14:23:17.359533+00:00", "role_grants": [{"id": "765798e3-75e6-467f-9e22-1aac93211fb1", "role": "facilitator", "scope_type": "circle", "scope_id": "32d15ba7-e864-4643-9dce-56077efd3950", "scope_label": "Circle One", "valid_from": "2026-12-21T14:23:17.359533+00:00", "version": 1}], "circles": [], "project_grants": []}
+# Change F1's effective facilitator scope from c1 to c2 (one versioned command)
+A1: PATCH /api/v1/admin/memberships/4bab9e10-e76f-4e8e-bef2-fb8c9a5619c2  body={"version": 1, "revoke_role_grant_ids": ["765798e3-75e6-467f-9e22-1aac93211fb1"], "add_role_grants": [{"role": "facilitator", "scope_id": "7d0dde81-2546-406d-b7be-3698587ededb"}]}
+   -> 200 {"id": "4bab9e10-e76f-4e8e-bef2-fb8c9a5619c2", "display_name": "F1 Facilitator", "subject": "f1", "status": "active", "version": 2, "created_at": "2026-12-21T14:23:17.359533+00:00", "updated_at": "2026-12-21T14:24:40.712945+00:00", "role_grants": [{"id": "5840ea7d-7dc4-4282-8ee1-f5069b1133d1", "role": "facilitator", "scope_type": "circle", "scope_id": "7d0dde81-2546-406d-b7be-3698587ededb", "scope_label": "Circle Two", "valid_from": "2026-12-21T14:24:40.712945+00:00", "version": 1}], "circles": [], "project_grants": []}
+[PASS] F1 now holds exactly one facilitator grant, on c2
+F1: POST /api/v1/session/dev-sign-in  body={"subject": "f1", "org_key": "alpha"}
+   -> 200 {"principal": {"display_name": "F1 Facilitator"}, "organization": {"key": "alpha", "name": "Org Alpha"}, "csrf_token": "<redacted>", "expires_at": "2026-12-21T22:24:40.766973+00:00"}
+F1: GET /api/v1/session/capabilities
+   -> 200 {"principal": {"display_name": "F1 Facilitator"}, "organization": {"id": "4555b31c-1cba-4f25-ba00-dca32ed5978f", "key": "alpha", "name": "Org Alpha"}, "roles": [{"role": "facilitator", "scope_type": "circle", "scope_id": "7d0dde81-2546-406d-b7be-3698587ededb"}], "circles": [], "capabilities": ["circles.view_assigned", "projects.view_authorized", "session.read"]}
+[PASS] F1 capabilities list facilitator on c2 only
+F1: GET /api/v1/circles/7d0dde81-2546-406d-b7be-3698587ededb/members
+   -> 200 {"circle": {"id": "7d0dde81-2546-406d-b7be-3698587ededb", "key": "c2", "name": "Circle Two", "timezone": "Asia/Kolkata", "cadence": {"weekday": 2, "frequency": "weekly", "local_time": "10:00"}, "cadence_version": 1, "status": "active", "version": 1, "my_access": "facilitator"}, "items": [{"display_name": "L2 Learner", "role": "learner", "joined_at": "2026-12-21T14:23:17.359533+00:00"}, {"display_name": "L3 Learner", "role": "learner", "joined_at": "2026-12-21T14:23:17.359533+00:00"}], "leads": [{"role": "facilitator", "display_name": "F1 Facilitator", "since": "2026-12-21T14:24:40.712945+00:00"}, {"role": "mentor", "display_name": "M1 Mentor", "since": "2026-12-21T14:23:17.359533+00:00"}]}
+[PASS] F1 can open c2 roster
+F1: GET /api/v1/circles/32d15ba7-e864-4643-9dce-56077efd3950/members
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+[PASS] F1 can no longer open c1 roster
+A1: GET /api/v1/circles/32d15ba7-e864-4643-9dce-56077efd3950/members
+   -> 200 {"circle": {"id": "32d15ba7-e864-4643-9dce-56077efd3950", "key": "c1", "name": "Circle One", "timezone": "Asia/Kolkata", "cadence": {"weekday": 2, "frequency": "weekly", "local_time": "10:00"}, "cadence_version": 1, "status": "active", "version": 1, "my_access": "manage"}, "items": [{"display_name": "L1 Learner", "role": "learner", "joined_at": "2026-12-21T14:23:17.359533+00:00", "circle_member_id": "ca8a7d91-788f-4efa-82d3-6e38bcae95d1", "membership_id": "aea9b64f-f436-42d0-a233-38ffc4c1af92", "version": 1}, {"display_name": "L3 Learner", "role": "learner", "joined_at": "2026-12-21T14:23:17.359533+00:00", "circle_member_id": "4510a25a-9a74-4001-944f-c56fbadf27fa", "membership_id": "3631d5e4 …
+[PASS] c1 roster includes both new learners
+A1: GET /api/v1/audit?limit=200
+   -> 200 {"items": [{"id": "6d868789-23f8-47e9-9e42-21184336e779", "action": "session.sign_in", "target_type": "principal", "target_id": "8985ae85-5c15-4c87-95e9-396871cf8ed9", "target_version": null, "result": "success", "actor": "F1 Facilitator", "correlation_id": "28f86221-7dee-4397-a544-ad9a2c34e037", "details": {}, "created_at": "2026-12-21T14:24:40.766973+00:00"}, {"id": "f1eaf30c-341d-4dfd-a713-f1ac59e86a75", "action": "role_grant.grant", "target_type": "role_grant", "target_id": "5840ea7d-7dc4-4282-8ee1-f5069b1133d1", "target_version": 1, "result": "success", "actor": "A1 Admin", "correlation_id": "2bdc8538-04d4-473e-9189-86971822f428", "details": {"role": "facilitator", "scope_id": "7d0dde81 …
+[PASS] audit: one invite per invitation
+[PASS] audit: status change per invitation
+[PASS] audit: two circle enrolments
+[PASS] audit: c1 facilitator grant revoked
+[PASS] audit: c2 facilitator grant granted
