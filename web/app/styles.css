@@ -50,6 +50,42 @@ thead th { background: #edf3f8; }
 .grant-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; max-width: 28rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 td code, th code { white-space: nowrap; }
+/* P02 Learning Circle */
+textarea { font: inherit; width: 100%; padding: .5rem .6rem; border: 1px solid #8aa0b6; border-radius: .4rem; resize: vertical; }
+.share textarea[name="summary"] { font-size: 1.05rem; }
+details { border: 1px dashed var(--line); border-radius: .5rem; padding: .5rem .75rem; }
+details > summary { cursor: pointer; font-weight: 600; }
+details[open] > summary { margin-bottom: .5rem; }
+fieldset.choice { border: 0; padding: 0; margin: .25rem 0 0; display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; }
+fieldset.choice legend { font-weight: 600; padding: 0; margin-bottom: .25rem; }
+.audience { background: #edf3f8; border-radius: .45rem; padding: .55rem .75rem; margin: .25rem 0 0; }
+.cards { list-style: none; padding: 0; display: grid; gap: .75rem; }
+.cards li + li { margin-top: 0; }
+.card { border: 1px solid var(--line); border-radius: .65rem; padding: .75rem 1rem; background: #fbfdff; }
+.card p { margin: .3rem 0; }
+.card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem; }
+.summary { font-weight: 550; overflow-wrap: anywhere; }
+.detail { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tags { display: flex; flex-wrap: wrap; gap: .35rem; margin: .35rem 0; }
+.badge.intent { background: #e8eefc; }
+.badge.project { background: #eef6ee; }
+.badge.late, .badge.draft, .badge.private { background: #fff4df; }
+.badge.withdrawn { background: #fde8e8; }
+.badge.submitted, .badge.corrected { background: #e6f4ea; }
+.evidence { list-style: none; padding: 0; margin: .35rem 0; }
+.evidence a { overflow-wrap: anywhere; }
+.coverage p { margin: .25rem 0; }
+.history { padding-left: 1.25rem; }
+.history li { padding: .35rem 0; border-bottom: 1px solid var(--line); }
+.history li p { margin: .2rem 0; }
+.tabs ul { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; margin: .75rem 0 0; }
+.tabs li + li { margin-top: 0; }
+.tabs a { display: inline-block; padding: .3rem .8rem; border: 1px solid var(--line); border-radius: 1rem; background: white; }
+.tabs a[aria-current="page"] { background: var(--nav); color: white; border-color: var(--nav); }
+.filters label { font-weight: 600; }
+button.danger { color: #9b1c1c; border-color: #9b1c1c; }
+button:disabled { opacity: .6; cursor: progress; }
+
 @media (max-width: 30rem) {
   section { padding: .9rem; }
   th, td { padding: .4rem .3rem; font-size: .9rem; }

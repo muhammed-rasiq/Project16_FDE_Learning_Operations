@@ -235,7 +235,7 @@ def _view(connection, session, row, relation):
                "evidence_links": links if project_visible else []}
     view = {
         "id": str(row.id),
-        "circle": {"id": str(row.circle_id), "name": row.circle_name},
+        "circle": {"id": str(row.circle_id), "name": row.circle_name, "timezone": row.timezone},
         "project": ({"id": str(row.project_ref_id), "external_key": row.external_key, "title": row.project_title}
                     if project_visible else None),
         "window_key": _iso(row.window_key),

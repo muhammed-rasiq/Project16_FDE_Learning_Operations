@@ -21,6 +21,10 @@ const MESSAGES: Record<string, string> = {
   AUTHENTICATION_REQUIRED: "Your session has ended. Please sign in again.",
   CSRF_REJECTED: "The request could not be verified. Reload the page and try again.",
   UNAVAILABLE: "The service is unavailable. Try again shortly.",
+  CHECKIN_EXISTS: "You already have an update in this circle today for this context. Add to it instead of starting another.",
+  REVISION_CONFLICT: "This update was changed somewhere else (perhaps in another tab) after you opened it.",
+  CHECKIN_WITHDRAWN: "This update has been withdrawn and can no longer be changed.",
+  ALREADY_SUBMITTED: "A shared update cannot go back to being a draft.",
 };
 
 const NOTICES: Record<string, string> = {
@@ -31,6 +35,11 @@ const NOTICES: Record<string, string> = {
   project_created: "Project reference created.",
   grants_saved: "Project access saved.",
   signed_out: "You have signed out.",
+  shared: "Shared with your circle.",
+  saved_private: "Saved as a private reflection. Only you can see it.",
+  draft_saved: "Draft saved. Only you can see it until you share it.",
+  updated: "Update saved. The earlier version stays in its history.",
+  withdrawn: "Update withdrawn. It is hidden from everyone else.",
 };
 
 export function messageFor(code: string): string {

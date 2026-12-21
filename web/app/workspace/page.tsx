@@ -16,6 +16,11 @@ export default async function WorkspacePage() {
         <li key={c.id}><Link href={`/circles/${c.id}`}>{c.name}</Link> · {label(c.role)}</li>)}</ul>
         : <p>You are not in a circle yet.</p>}
     </section>
+    <section aria-labelledby="share-start">
+      <h2 id="share-start">Share with your circle</h2>
+      <p><Link href="/learning">Go to your Learning Circle</Link> to share a discovery, an early win or a question,
+        or see <Link href="/learning/mine">your updates</Link>.</p>
+    </section>
     <section aria-labelledby="my-roles">
       <h2 id="my-roles">My roles</h2>
       {session.roles.length ? <ul>{session.roles.map(r =>
