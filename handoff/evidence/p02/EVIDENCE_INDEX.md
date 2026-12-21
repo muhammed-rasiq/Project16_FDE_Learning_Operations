@@ -1,14 +1,14 @@
 # P02 Evidence Index
 
-Tested commit: 91ba435b45f85884620bcff7c5cfb2bb041a45e0 (tag p02-tested) | Branch: p02/fde-updates-project-pulse | Scenarios: S2 / seed v1 (fresh load, includes S1); P01 regression on S1 / seed v1 (fresh load) | Host: Windows 11, Docker Desktop, Chrome 158.0.8127.108
+Tested commit: e3ad04147e3f93f7fdd96f8178a4e9f726e6208f (tag p02-tested) | Branch: p02/fde-updates-project-pulse | Scenarios: S2 / seed v1 (fresh load, includes S1); P01 regression on S1 / seed v1 (fresh load) | Host: Windows 11, Docker Desktop, Chrome 158.0.8127.108
 
 Runs A and B each used their own clean start (docker compose down -v, up --build) at the tested commit; in run A the unit tests ran first, then smoke, then the P01 regression on S1.
-Run C (U01 browser) was done on its own clean start at 390356e. The only change from 390356e to the tested commit is P02-B6, which touches a test input and the validation script's transcript masking, not application code, so the screens are the same.
+Run C (U01 browser) was done on its own clean start at 390356e. Changes from 390356e to the tested commit: P02-B6 (a test input and the validation script's transcript masking) and P02-B7 (database constraints keeping previous/latest revision links within one check-in). Neither changes a screen or API response, so the screens are the same.
 
 | Check | Result | Files |
 |---|---|---|
 | Baseline (P01 closure b80b91e, Repomix 3b40c11c…5371) | verified | p02-baseline-verify.txt |
-| Run A: unit/integration tests (80) | PASS | p02-c1-unittest.txt |
+| Run A: unit/integration tests (81) | PASS | p02-c1-unittest.txt |
 | Run A: P00 smoke | PASS | p02-p00-smoke.txt |
 | Run A: P01 regression (61/61) | PASS | p01-regression/p01-validation-summary.txt and P01 transcripts in p01-regression/ |
 | Run B: clean start, S2 fixture twice (64, then 0) | PASS | p02-c1-compose.txt, p02-c1-fixture.txt |
@@ -26,5 +26,5 @@ Screenshots: l2 quick share / shared / expanded (narrow); l3 Circle Two, duplica
 
 Repomix secret scan: the first pack at 60ed8c9 excluded 3 files because a negative test input looked like a URL credential; fixed by P02-B6 (no real credential existed). Transcripts mask URL user-info as <user-info>.
 Not exercised in P02: worker-side revocation (no worker jobs; GAP-008). Optional automation scripts/p02_browser_journeys.py was not used for this evidence.
-Registers: docs/gap-analysis/GAP_REGISTER.csv (GAP-007, GAP-008 updated; GAP-009..012 new) | docs/Customer_Validation_Queue/P02_Business_Questions.md (CQ-P02-001)
+Registers: docs/gap-analysis/GAP_REGISTER.csv (GAP-007, GAP-008 updated; GAP-009..013 new) | docs/Customer_Validation_Queue/P02_Business_Questions.md (CQ-P02-001)
 Transcripts never contain session cookies or CSRF tokens.

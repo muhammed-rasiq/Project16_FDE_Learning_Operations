@@ -1,6 +1,6 @@
 # P02 — Business Questions
 
-Project: Project16 FDE Learning Operations · Phase: P02 · Discovery checkpoint: 91ba435b45f85884620bcff7c5cfb2bb041a45e0
+Project: Project16 FDE Learning Operations · Phase: P02 · Discovery checkpoint: e3ad04147e3f93f7fdd96f8178a4e9f726e6208f
 
 ## CQ-P02-001 — What period is one check-in "window"?
 
@@ -15,8 +15,8 @@ Project: Project16 FDE Learning Operations · Phase: P02 · Discovery checkpoint
 | Affected output / rule / test | One-live-update rule, "late" flag, pulse window defaults; P02-F01, P02-I01, P02-U01; P03 cadence and session work |
 | Classification | AFFECTED_WORK_DEFERRED |
 | Development disposition | Calendar day in the circle time zone implemented for the synthetic build; a cadence-based window would change window_key and need a migration plus retest of P02-F01/I01/U01 |
-| Customer decision | PENDING |
-| Owner, date, evidence | Product Lead, PENDING, — |
+| Customer decision | INTERIM DIRECTION - calendar-day window in the circle time zone approved for the synthetic implementation; final policy to be confirmed before P03 cadence work |
+| Owner, date, evidence | Product Lead, 2026-12-21, P02 entry review section 2 |
 | Follow-up/retest / release impact | Decide before P03 cadence work; related UX observation GAP-010 |
 
 ## Phase completion note

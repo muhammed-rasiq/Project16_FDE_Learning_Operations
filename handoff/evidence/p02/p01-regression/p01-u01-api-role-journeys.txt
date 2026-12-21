@@ -1,10 +1,10 @@
 U01 · Admin and learner role journeys (API side)
-run 34d6e9 · 2026-12-21T17:26:04.112984+00:00
+run 2e7634 · 2026-12-21T17:49:29.070189+00:00
 
 A1: GET /api/v1/session/capabilities
-   -> 200 {"principal": {"display_name": "A1 Admin"}, "organization": {"id": "399d4b4d-0cb7-45c8-8a7f-70dbb0bae16b", "key": "alpha", "name": "Org Alpha"}, "roles": [{"role": "org_admin", "scope_type": "organization", "scope_id": "399d4b4d-0cb7-45c8-8a7f-70dbb0bae16b"}], "circles": [], "capabilities": ["audit.read", "circles.manage", "grants.manage", "members.manage", "projects.manage", "projects.view_authorized", "session.read"]}
+   -> 200 {"principal": {"display_name": "A1 Admin"}, "organization": {"id": "805f1ad1-aeec-420a-badc-1f1d5d0c1f54", "key": "alpha", "name": "Org Alpha"}, "roles": [{"role": "org_admin", "scope_type": "organization", "scope_id": "805f1ad1-aeec-420a-badc-1f1d5d0c1f54"}], "circles": [], "capabilities": ["audit.read", "circles.manage", "grants.manage", "members.manage", "projects.manage", "projects.view_authorized", "session.read"]}
 L1: GET /api/v1/session/capabilities
-   -> 200 {"principal": {"display_name": "L1 Learner"}, "organization": {"id": "399d4b4d-0cb7-45c8-8a7f-70dbb0bae16b", "key": "alpha", "name": "Org Alpha"}, "roles": [], "circles": [{"id": "8d803c34-f4f0-4b4b-99c5-de8408501af7", "key": "c2", "name": "Circle Two", "role": "learner"}], "capabilities": ["projects.view_authorized", "session.read"]}
+   -> 200 {"principal": {"display_name": "L1 Learner"}, "organization": {"id": "805f1ad1-aeec-420a-badc-1f1d5d0c1f54", "key": "alpha", "name": "Org Alpha"}, "roles": [], "circles": [{"id": "b41e4855-1b99-4584-abbc-3e514db59ea7", "key": "c2", "name": "Circle Two", "role": "learner"}], "capabilities": ["projects.view_authorized", "session.read"]}
 [PASS] admin capabilities include member, grant, circle, project and audit management
 [PASS] learner capabilities are view-only
 L1: GET /api/v1/admin/memberships
@@ -17,5 +17,5 @@ L1: POST /api/v1/project-references  body={"external_key": "X-1", "title": "X"}
    -> 403 {"error": {"code": "FORBIDDEN"}}
 [PASS] learner POST /api/v1/project-references refused (403)
 A1: GET /api/v1/audit?limit=200
-   -> 200 {"items": [{"id": "04281647-339e-41ed-8ffd-53631102e914", "action": "project_ref.create", "target_type": "request", "target_id": null, "target_version": null, "result": "denied", "actor": "L1 Learner", "correlation_id": "77bedbe1-3de9-4ca2-91c2-9138c9c857bc", "details": {}, "created_at": "2026-12-21T17:26:04.195812+00:00"}, {"id": "432d331a-1761-4a62-89aa-1969f8f5eec6", "action": "audit.read", "target_type": "request", "target_id": null, "target_version": null, "result": "denied", "actor": "L1 Learner", "correlation_id": "ace2a592-4730-40a4-b399-2c5c21daeb43", "details": {}, "created_at": "2026-12-21T17:26:04.181915+00:00"}, {"id": "56ee69fb-9676-4069-bd2d-e6dfb8117b3d", "action": "admin.mem …
+   -> 200 {"items": [{"id": "7df7dfea-fb4b-47b8-adc9-e7c326706f9f", "action": "project_ref.create", "target_type": "request", "target_id": null, "target_version": null, "result": "denied", "actor": "L1 Learner", "correlation_id": "e4b0615b-55de-4a3e-94da-a70bb877ba5f", "details": {}, "created_at": "2026-12-21T17:49:29.185417+00:00"}, {"id": "75250b89-b92c-4361-8684-bcdccc3ee0bb", "action": "audit.read", "target_type": "request", "target_id": null, "target_version": null, "result": "denied", "actor": "L1 Learner", "correlation_id": "6acb7759-b525-474b-b351-70f2a416ce1d", "details": {}, "created_at": "2026-12-21T17:49:29.143478+00:00"}, {"id": "89012ae4-4237-428e-be3a-d739648fd2d7", "action": "admin.mem …
 [PASS] refused learner attempts are audited
