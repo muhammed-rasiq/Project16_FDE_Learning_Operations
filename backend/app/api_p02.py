@@ -6,6 +6,7 @@ Routes
   POST /check-ins/{id}/revisions       new immutable revision; expected_revision required
   POST /check-ins/{id}/withdraw        withdraw; expected_revision required
   GET  /check-ins/{id}/history         current projection + revisions the caller may see, cursor-paginated
+  GET  /pulse?circle_id&as_of&days     circle pulse for a window of days, scoped before counting
 
 Visibility (checked on every read and write, before lookup results or counts are returned)
 - The author always sees their own check-in, every revision, drafts and withdrawn state.
@@ -430,3 +431,96 @@ def checkin_history(checkin_id: str, session: SessionContext = Depends(require_s
         view = _view(connection, session, row, relation)
     next_cursor = _encode_cursor(page[-1].created_at, page[-1].id) if len(rows) > limit else None
     return {"checkin": view, "items": items, "next_cursor": next_cursor}
+
+
+# ---- /pulse ------------------------------------------------------------------------
+#
+# The pulse is the circle's shared projection for a window of days. Scope is applied in the query
+# itself, BEFORE anything is counted or paginated: only submitted/corrected check-ins whose current
+# revision is circle-visible, in this circle, either general or about a project the viewer holds a
+# current grant on. Drafts, private reflections and withdrawn updates never enter the items or counts,
+# including the viewer's own. Counts describe what the viewer can see; nothing is said about who did
+# not share, and no per-person totals exist.
+
+PULSE_FILTER = """
+    FROM checkin k
+    JOIN checkin_revision r ON r.org_id = k.org_id AND r.id = k.latest_revision_id
+    JOIN circle c ON c.org_id = k.org_id AND c.id = k.circle_id
+    JOIN principal author ON author.id = k.author_principal_id
+    LEFT JOIN project_ref pr ON pr.org_id = k.org_id AND pr.id = k.project_ref_id
+    WHERE k.org_id = :o AND k.circle_id = :c
+      AND k.status IN ('submitted', 'corrected') AND r.visibility = 'circle'
+      AND k.window_key BETWEEN :from AND :to
+      AND (k.project_ref_id IS NULL OR k.project_ref_id = ANY(CAST(:projects AS uuid[])))
+"""
+COVERAGE_NOTE = ("Includes only contributions you are allowed to see. Coverage reflects what was shared, "
+                 "not who attended; not sharing is never scored.")
+
+
+def collect_pulse(connection, org_id, principal_id, circle_id, date_from, date_to, after=(None, None), limit=20):
+    """Scoped pulse for one viewer. Caller must already have checked circle participation."""
+    projects = list(scope.visible_project_ids(connection, org_id, principal_id))
+    params = {"o": org_id, "c": circle_id, "from": date_from, "to": date_to, "projects": projects}
+    coverage = connection.execute(text(
+        "SELECT pr.id, pr.external_key, pr.title, count(*) AS n " + PULSE_FILTER +
+        " GROUP BY pr.id, pr.external_key, pr.title ORDER BY pr.external_key NULLS FIRST"), params).all()
+    rows = connection.execute(text("""
+        SELECT k.id, k.project_ref_id, k.window_key, k.status, k.updated_at, k.author_principal_id,
+               k.latest_revision_id, pr.external_key, pr.title AS project_title, author.display_name,
+               r.summary, r.detail, r.intent, r.created_at AS revised_at,
+               ((r.created_at AT TIME ZONE c.timezone)::date > k.window_key) AS late
+    """ + PULSE_FILTER + """
+          AND (CAST(:m AS timestamptz) IS NULL
+               OR (k.updated_at, k.id) < (CAST(:m AS timestamptz), CAST(:i AS uuid)))
+        ORDER BY k.updated_at DESC, k.id DESC LIMIT :limit
+    """), params | {"m": after[0], "i": after[1], "limit": limit + 1}).all()
+    page = rows[:limit]
+    links = _evidence(connection, org_id, [r.latest_revision_id for r in page if r.project_ref_id])
+    items = [{
+        "id": str(r.id),
+        "author": {"display_name": r.display_name, "is_you": r.author_principal_id == principal_id},
+        "project": ({"id": str(r.project_ref_id), "external_key": r.external_key, "title": r.project_title}
+                    if r.project_ref_id else None),
+        "window_key": _iso(r.window_key), "intent": r.intent, "summary": r.summary,
+        "has_detail": r.detail is not None, "corrected": r.status == "corrected", "late": r.late,
+        "updated_at": _iso(r.revised_at), "evidence_links": links.get(r.latest_revision_id, []),
+    } for r in page]
+    return {
+        "coverage": {
+            "visible_contributions": sum(row.n for row in coverage),
+            "general": next((row.n for row in coverage if row.id is None), 0),
+            "projects": [{"id": str(row.id), "external_key": row.external_key, "title": row.title,
+                          "visible_contributions": row.n} for row in coverage if row.id is not None],
+            "note": COVERAGE_NOTE,
+        },
+        "items": items,
+        "next_cursor": _encode_cursor(page[-1].updated_at, page[-1].id) if len(rows) > limit else None,
+    }
+
+
+@router.get("/pulse")
+def pulse(request: Request, circle_id: str, session: SessionContext = Depends(require_session),
+          as_of: Optional[date] = None, days: int = Query(7, ge=1, le=31), cursor: Optional[str] = None,
+          limit: int = Query(20, ge=1, le=100)):
+    after = _decode_cursor(cursor)
+    circle = scope.parse_id(circle_id)
+    with engine.connect() as connection:
+        if scope.circle_participation(connection, session.org_id, session.principal_id, circle) is None:
+            if scope.circle_access(connection, session.org_id, session.principal_id, circle) is None:
+                raise ApiError(404, "NOT_FOUND")
+            _deny(request, session, "pulse.read")  # e.g. org admin without a circle role
+        info = connection.execute(text(
+            "SELECT name, timezone, (now() AT TIME ZONE timezone)::date AS today FROM circle "
+            "WHERE org_id = :o AND id = :c"), {"o": session.org_id, "c": circle}).first()
+        as_of = as_of or info.today
+        if as_of > info.today:
+            raise ApiError(422, "INVALID_REQUEST", fields=["as_of"])
+        date_from = date.fromordinal(as_of.toordinal() - days + 1)
+        body = collect_pulse(connection, session.org_id, session.principal_id, circle, date_from, as_of,
+                             after, limit)
+    return {
+        "circle": {"id": str(circle), "name": info.name, "timezone": info.timezone},
+        "window": {"from": date_from.isoformat(), "to": as_of.isoformat(), "today": info.today.isoformat(),
+                   "stale": as_of < info.today},
+        **body,
+    }
