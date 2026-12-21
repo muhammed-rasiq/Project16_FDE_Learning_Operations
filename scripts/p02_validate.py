@@ -5,13 +5,14 @@ running stack loaded with a FRESH S2 fixture, and writes readable transcripts as
     docker compose exec -T api python -m app.fixtures --scenario S2 --seed-version v1
     python scripts/p02_validate.py --out handoff/evidence/p02
 
-Standard library only. Session cookies and CSRF tokens are never written to the transcripts.
+Standard library only. Session cookies, CSRF tokens and URL user-info are never written to the transcripts.
 The run changes the S2 world (that is the test), so start from a fresh S2 load each time.
 U01 screens are checked in a browser afterwards, on a second fresh load (see the U01 checklist).
 """
 import argparse
 import datetime
 import json
+import re
 import subprocess
 import sys
 import threading
@@ -23,6 +24,7 @@ from pathlib import Path
 
 from smoke import EXPECTED_REVISION  # same directory; one place to update per migration
 
+USERINFO = re.compile(r"(https?://)[^/@\s\"]+@")  # never write credential-shaped text into transcripts
 FILES = {"PRE": "p02-preconditions", "S01": "p02-s01-pulse-unequal-grants", "H02": "p02-h02-private-reflection",
          "F01": "p02-f01-quick-then-expand", "I01": "p02-i01-concurrent-edit", "H01": "p02-h01-async-no-scoring",
          "F02": "p02-f02-withdraw-old-reference", "U01": "p02-u01-api-authoring-path"}
@@ -82,9 +84,10 @@ class Person:
             status, raw, headers = err.code, err.read(), err.headers
         parsed = json.loads(raw) if raw else None
         if not quiet:
-            text = json.dumps(parsed, default=str, ensure_ascii=False)
+            text = USERINFO.sub(r"\1<user-info>@", json.dumps(parsed, default=str, ensure_ascii=False))
             with self.run.lock:
-                self.run.lines.append(f"{self.name}: {method} {path}" + (f"  body={json.dumps(body)}" if body else "")
+                shown = USERINFO.sub(r"\1<user-info>@", json.dumps(body)) if body else ""
+                self.run.lines.append(f"{self.name}: {method} {path}" + (f"  body={shown}" if body else "")
                                       + (f"  Idempotency-Key={key}" if key else ""))
                 self.run.lines.append(f"   -> {status} {text[:900]}{' …' if len(text) > 900 else ''}"
                                       + ("  [Idempotent-Replay]" if headers.get("Idempotent-Replay") else ""))
@@ -320,9 +323,9 @@ def main():
     r.expect("the draft is finished and shared through the same update", s == 201 and body["status"] == "submitted")
     s, body, _ = l4.call("POST", "/api/v1/check-ins", {"circle_id": c2, "summary": "Link check",
                                                        "project_ref_id": l4_ops2["project"]["id"],
-                                                       "evidence_links": ["https://user:secret@git.example.test/x"]})
+                                                       "evidence_links": ["https://user:pw@git.example.test/x"]})
     r.expect("unsafe link refused naming only the field, nothing echoed",
-             s == 422 and body["error"]["fields"] == ["evidence_links"] and "secret" not in json.dumps(body))
+             s == 422 and body["error"]["fields"] == ["evidence_links"] and "user:pw" not in json.dumps(body))
     s, body, _ = l1.call("POST", "/api/v1/check-ins", {"circle_id": c1, "summary": "   "})
     r.expect("blank summary refused (422 summary)", s == 422 and body["error"]["fields"] == ["summary"])
     today = pulse(l1, c1)[1]["window"]["today"]

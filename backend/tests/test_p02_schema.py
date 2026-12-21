@@ -137,7 +137,7 @@ class P02SchemaTest(unittest.TestCase):
     def test_evidence_reference_validation_and_immutability(self):
         r = self.revision(self.checkin(project=self.s.p_alpha))
         for bad in ("http://git.example.test/repo",               # not https
-                    "https://user:secret@git.example.test/repo",  # embedded credentials
+                    "https://user:pw@git.example.test/repo",  # embedded credentials
                     "https://token@git.example.test/repo",
                     "https://git.example.test/a b",               # whitespace
                     "javascript:alert(1)",
