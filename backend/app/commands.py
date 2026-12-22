@@ -47,7 +47,11 @@ def request_hash(request: Request, payload) -> str:
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
-def run_command(request: Request, session: SessionContext, payload, handler) -> JSONResponse:
+def run_command(request: Request, session: SessionContext, payload, handler, replay=None) -> JSONResponse:
+    """Run handler once per Idempotency-Key. Callers authorize BEFORE calling (as the P01 routes do), so a
+    replay is only answered for a caller who may still perform the command. If ``replay`` is given, a
+    replayed response body is rebuilt by ``replay(connection, stored_body)`` from current state and current
+    access, so a replay never returns information the caller can no longer see."""
     key = request.headers.get("Idempotency-Key", "")
     if not 8 <= len(key) <= 128:
         raise ApiError(400, "IDEMPOTENCY_KEY_REQUIRED")
@@ -62,7 +66,8 @@ def run_command(request: Request, session: SessionContext, payload, handler) -> 
                 if stored is not None:
                     if stored.request_hash != digest:
                         raise ApiError(409, "IDEMPOTENCY_KEY_REUSED")
-                    return JSONResponse(stored.response_body, status_code=stored.response_status,
+                    body = stored.response_body if replay is None else replay(connection, stored.response_body)
+                    return JSONResponse(json.loads(json.dumps(body, default=str)), status_code=stored.response_status,
                                         headers={"Idempotent-Replay": "true"})
                 status, body = handler(connection)
                 connection.execute(text(

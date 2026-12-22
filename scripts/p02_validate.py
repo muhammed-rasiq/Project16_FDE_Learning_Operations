@@ -27,7 +27,8 @@ from smoke import EXPECTED_REVISION  # same directory; one place to update per m
 USERINFO = re.compile(r"(https?://)[^/@\s\"]+@")  # never write credential-shaped text into transcripts
 FILES = {"PRE": "p02-preconditions", "S01": "p02-s01-pulse-unequal-grants", "H02": "p02-h02-private-reflection",
          "F01": "p02-f01-quick-then-expand", "I01": "p02-i01-concurrent-edit", "H01": "p02-h01-async-no-scoring",
-         "F02": "p02-f02-withdraw-old-reference", "U01": "p02-u01-api-authoring-path"}
+         "F02": "p02-f02-withdraw-old-reference", "U01": "p02-u01-api-authoring-path",
+         "C01": "p02-c01-replay-authorization"}
 
 
 class Run:
@@ -339,15 +340,90 @@ def main():
              page1["items"][0]["id"] != page2["items"][0]["id"] and page1["coverage"] == page2["coverage"])
     r.save()
 
+    # ---- C01 (senior review correction) -------------------------------------------
+    r.begin("C01", "Identical replay after access revocation (senior review correction)")
+    r.note("Each command is sent with a fixed Idempotency-Key; access is then revoked through the admin API;")
+    r.note("the identical request is sent again. Expected: answered like a fresh request now, nothing disclosed.")
+    members = {m["subject"]: m for m in a1.call("GET", "/api/v1/admin/memberships", quiet=True)[1]["items"]}
+    projects = {p["external_key"]: p for p in a1.call("GET", "/api/v1/project-references", quiet=True)[1]["items"]}
+
+    def revoke(ext, subject):
+        ref = next(p for p in a1.call("GET", "/api/v1/project-references", quiet=True)[1]["items"]
+                   if p["external_key"] == ext)
+        keep = [{"membership_id": g["membership_id"], "rights": g["rights"]} for g in ref["grants"]
+                if g["membership_id"] != members[subject]["id"]]
+        return a1.call("PUT", f"/api/v1/project-references/{ref['id']}/grants",
+                       {"version": ref["version"], "grants": keep})[0]
+
+    def clean(body, *secrets):
+        return not any(x in json.dumps(body) for x in secrets)
+
+    k1 = f"val-c01-create-{r.run_id}"
+    create = {"circle_id": c1, "project_ref_id": projects["OPS-2"]["id"], "summary": "Retry policy notes",
+              "evidence_links": ["https://git.example.test/alpha/build-two/pull/44"]}
+    s, made, _ = l4.call("POST", "/api/v1/check-ins", create, key=k1)
+    r.expect("L4 shares a BuildTwo update in C1 (201, project shown)", s == 201 and made["project"]["title"] == "BuildTwo")
+    r.expect("admin removes L4's BuildTwo grant", revoke("OPS-2", "l4") == 200)
+    s, body, h = l4.call("POST", "/api/v1/check-ins", create, key=k1)
+    r.expect("1. identical create replay after grant revocation: 404, no replay, nothing disclosed",
+             s == 404 and not h.get("Idempotent-Replay") and clean(body, "BuildTwo", "OPS-2", "build-two"))
+    r.expect("   no duplicate update was created",
+             sum(1 for i in l4.call("GET", "/api/v1/check-ins/mine?limit=100", quiet=True)[1]["items"]
+                 if i["id"] == made["id"]) == 1
+             and len(l4.call("GET", "/api/v1/check-ins/mine?limit=100", quiet=True)[1]["items"]) == 4)
+
+    k2 = f"val-c01-revise-{r.run_id}"
+    revise = {"expected_revision": 4, "summary": "Early achievement: BuildOne release checklist is automated.",
+              "detail": "Revised before the grant was removed.",
+              "evidence_links": ["https://git.example.test/alpha/build-one/pull/7"]}
+    s, _, _ = l4.call("POST", f"/api/v1/check-ins/{l4_ops1['id']}/revisions", revise, key=k2)
+    r.expect("L4 revises the BuildOne update (revision 5)", s == 201)
+    r.expect("admin removes L4's BuildOne grant", revoke("OPS-1", "l4") == 200)
+    s, body, h = l4.call("POST", f"/api/v1/check-ins/{l4_ops1['id']}/revisions", revise, key=k2)
+    r.expect("2. identical revision replay after grant revocation: 404, nothing disclosed",
+             s == 404 and not h.get("Idempotent-Replay") and clean(body, "BuildOne", "OPS-1", "build-one"))
+    hist = l4.call("GET", f"/api/v1/check-ins/{l4_ops1['id']}/history?limit=100", quiet=True)[1]
+    r.expect("   no extra revision (still 5); author view hides the project",
+             len(hist["items"]) == 5 and hist["checkin"]["project"] is None and hist["checkin"]["project_hidden"])
+
+    k3 = f"val-c01-circle-{r.run_id}"
+    circle_create = {"circle_id": c2, "project_ref_id": projects["OPS-2"]["id"], "summary": "Pairing notes"}
+    s, l2made, _ = l2.call("POST", "/api/v1/check-ins", circle_create, key=k3)
+    r.expect("L2 shares a BuildTwo update in C2 (201)", s == 201 and l2made["circle"]["name"] == "Circle Two")
+    s, _, _ = a1.call("POST", f"/api/v1/circles/{c1}/members",
+                      {"membership_id": members["l2"]["id"], "transfer_from_circle_id": c2})
+    r.expect("admin transfers L2 from C2 to C1 (C2 access ends)", s == 201)
+    s, body, h = l2.call("POST", "/api/v1/check-ins", circle_create, key=k3)
+    r.expect("3. identical replay after circle revocation: 404, circle not disclosed",
+             s == 404 and not h.get("Idempotent-Replay") and clean(body, "Circle Two", "BuildTwo"))
+
+    k4 = f"val-c01-withdraw-{r.run_id}"
+    s, w, _ = l4.call("POST", f"/api/v1/check-ins/{made['id']}/withdraw", {"expected_revision": 1}, key=k4)
+    r.expect("4. L4 withdraws the BuildTwo update after losing the grant (approved ownership exception)",
+             s == 200 and w["status"] == "withdrawn")
+    r.expect("   withdrawal response hides project title, key and links",
+             w["project"] is None and w["project_hidden"] and clean(w, "BuildTwo", "OPS-2", "build-two"))
+    s, again, h = l4.call("POST", f"/api/v1/check-ins/{made['id']}/withdraw", {"expected_revision": 1}, key=k4)
+    r.expect("   withdrawal replay: 200 replayed, still nothing disclosed",
+             s == 200 and h.get("Idempotent-Replay") == "true" and clean(again, "BuildTwo", "OPS-2", "build-two"))
+    r.expect("   withdrawal grants no editing (revise refused 404)",
+             l4.call("POST", f"/api/v1/check-ins/{made['id']}/revisions",
+                     {"expected_revision": 1, "summary": "edit"})[0] == 404)
+    audit = a1.call("GET", "/api/v1/audit?limit=100", quiet=True)[1]["items"]
+    r.expect("   audit history kept: exactly one withdraw event for it",
+             sum(1 for e in audit if e["action"] == "checkin.withdraw" and e.get("target_id") == made["id"]) == 1)
+    r.save()
+
     # ---- summary -----------------------------------------------------------------
     failed = [x for x in r.results if x[2] == "FAIL"]
     summary = [f"P02 validation summary · run {r.run_id}",
                f"utc {datetime.datetime.now(datetime.timezone.utc).isoformat()}",
                f"commit {commit}", f"api {r.api}", "scenario S2 / seed v1 (fresh load; includes S1)", ""]
-    for check in ("PRE", "S01", "H02", "F01", "I01", "H01", "F02", "U01"):
+    for check in ("PRE", "S01", "H02", "F01", "I01", "H01", "F02", "U01", "C01"):
         rows = [x for x in r.results if x[0] == check]
         verdict = "PASS" if rows and all(x[2] == "PASS" for x in rows) else "FAIL"
-        label = check if check == "PRE" else f"P02-{check}" + (" (API side)" if check == "U01" else "")
+        label = check if check == "PRE" else f"P02-{check}" + {"U01": " (API side)",
+                                                                "C01": " (replay authorization correction)"}.get(check, "")
         summary.append(f"{label}: {verdict} ({sum(x[2] == 'PASS' for x in rows)}/{len(rows)})")
     summary.append("")
     summary.append(f"TOTAL: {len(r.results) - len(failed)}/{len(r.results)} assertions passed")

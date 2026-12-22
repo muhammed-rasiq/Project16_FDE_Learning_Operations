@@ -292,12 +292,33 @@ def _reload(connection, session, checkin_id):
     return _view(connection, session, row, "author")
 
 
+def _replay(session):
+    """Replayed responses show the check-in as it is now, projected with the caller's current access."""
+    def rebuild(connection, stored):
+        return _reload(connection, session, uuid.UUID(stored["id"]))
+    return rebuild
+
+
+def _authorize_author_write(request, session, checkin_id, action, scope_required=True):
+    """Authorization that must pass before a revise/withdraw command or its replay is answered."""
+    with engine.connect() as connection:
+        row, relation = _load(connection, session, checkin_id)
+        if relation != "author":
+            _deny(request, session, action)
+        if scope_required:
+            _require_write_scope(connection, request, session, row.circle_id, row.project_ref_id, action)
+
+
 # ---- routes ----------------------------------------------------------------------
+# Every command authorizes before run_command, so an identical replay is refused exactly like a fresh
+# request once access is gone; the handlers check again inside their transaction.
 
 @router.post("/check-ins", status_code=201)
 def create_checkin(body: CheckinCreate, request: Request, session: SessionContext = Depends(require_session)):
     if body.evidence_links and body.project_ref_id is None:
         raise ApiError(422, "INVALID_REQUEST", fields=["evidence_links"])  # links belong to a project context
+    with engine.connect() as connection:
+        _require_write_scope(connection, request, session, body.circle_id, body.project_ref_id, "checkin.create")
 
     def handler(connection):
         _require_write_scope(connection, request, session, body.circle_id, body.project_ref_id, "checkin.create")
@@ -329,7 +350,7 @@ def create_checkin(body: CheckinCreate, request: Request, session: SessionContex
               details={"revision": 1, "status": status})
         return 201, _reload(connection, session, checkin_id)
 
-    return run_command(request, session, body.model_dump(mode="json"), handler)
+    return run_command(request, session, body.model_dump(mode="json"), handler, replay=_replay(session))
 
 
 @router.get("/check-ins/mine")
@@ -354,6 +375,8 @@ def my_checkins(session: SessionContext = Depends(require_session), circle_id: O
 @router.post("/check-ins/{checkin_id}/revisions", status_code=201)
 def add_revision(checkin_id: str, body: RevisionCreate, request: Request,
                  session: SessionContext = Depends(require_session)):
+    _authorize_author_write(request, session, checkin_id, "checkin.revise")
+
     def handler(connection):
         row, relation = _load(connection, session, checkin_id, lock=True)
         if relation != "author":
@@ -379,12 +402,16 @@ def add_revision(checkin_id: str, body: RevisionCreate, request: Request,
               details={"revision": number, "status": status})
         return 201, _reload(connection, session, row.id)
 
-    return run_command(request, session, body.model_dump(mode="json"), handler)
+    return run_command(request, session, body.model_dump(mode="json"), handler, replay=_replay(session))
 
 
 @router.post("/check-ins/{checkin_id}/withdraw")
 def withdraw_checkin(checkin_id: str, body: Withdraw, request: Request,
                      session: SessionContext = Depends(require_session)):
+    # Ownership-based exception (GAP-009, approved): the author may withdraw after losing circle or project
+    # access. It grants nothing else: no editing, and the response hides project title and links.
+    _authorize_author_write(request, session, checkin_id, "checkin.withdraw", scope_required=False)
+
     def handler(connection):
         row, relation = _load(connection, session, checkin_id, lock=True)
         if relation != "author":
@@ -402,7 +429,7 @@ def withdraw_checkin(checkin_id: str, body: Withdraw, request: Request,
               details={"revision": row.revision_number, "status": "withdrawn"})
         return 200, _reload(connection, session, row.id)
 
-    return run_command(request, session, body.model_dump(mode="json"), handler)
+    return run_command(request, session, body.model_dump(mode="json"), handler, replay=_replay(session))
 
 
 @router.get("/check-ins/{checkin_id}/history")
