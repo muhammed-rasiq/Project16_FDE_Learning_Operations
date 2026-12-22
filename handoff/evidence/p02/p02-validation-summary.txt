@@ -1,6 +1,6 @@
-P02 validation summary · run 403cc2
-utc 2026-12-21T17:51:19.548887+00:00
-commit e3ad04147e3f93f7fdd96f8178a4e9f726e6208f
+P02 validation summary · run efde36
+utc 2026-12-22T10:42:04.290903+00:00
+commit 094205af3f8406e33ed145f41a118c3d591ceb9e
 api http://127.0.0.1:8000
 scenario S2 / seed v1 (fresh load; includes S1)
 
@@ -12,5 +12,6 @@ P02-I01: PASS (5/5)
 P02-H01: PASS (7/7)
 P02-F02: PASS (8/8)
 P02-U01 (API side): PASS (7/7)
+P02-C01 (replay authorization correction): PASS (16/16)
 
-TOTAL: 71/71 assertions passed
+TOTAL: 87/87 assertions passed

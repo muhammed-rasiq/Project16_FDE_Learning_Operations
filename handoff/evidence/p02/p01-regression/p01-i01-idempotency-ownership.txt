@@ -1,38 +1,38 @@
 I01 · Retry identical commands; attempt wrong-organization references
-run 2e7634 · 2026-12-21T17:49:28.294058+00:00
+run e864da · 2026-12-22T10:38:36.061997+00:00
 
-A1: POST /api/v1/admin/invitations  body={"subject": "dup-2e7634", "display_name": "Dup 2e7634"}  Idempotency-Key=val-invite-2e7634
-   -> 201 {"id": "e9230e98-20ee-4fb1-abee-fdbdab4a51bf", "display_name": "Dup 2e7634", "subject": "dup-2e7634", "status": "invited", "version": 1, "created_at": "2026-12-21T17:49:28.311607+00:00", "updated_at": "2026-12-21T17:49:28.311607+00:00", "role_grants": [], "circles": [], "project_grants": []}
-A1: POST /api/v1/admin/invitations  body={"subject": "dup-2e7634", "display_name": "Dup 2e7634"}  Idempotency-Key=val-invite-2e7634
-   -> 201 {"id": "e9230e98-20ee-4fb1-abee-fdbdab4a51bf", "status": "invited", "circles": [], "subject": "dup-2e7634", "version": 1, "created_at": "2026-12-21T17:49:28.311607+00:00", "updated_at": "2026-12-21T17:49:28.311607+00:00", "role_grants": [], "display_name": "Dup 2e7634", "project_grants": []}  [Idempotent-Replay]
+A1: POST /api/v1/admin/invitations  body={"subject": "dup-e864da", "display_name": "Dup e864da"}  Idempotency-Key=val-invite-e864da
+   -> 201 {"id": "d5b1e249-3d6b-44ce-894a-f23f460cb581", "display_name": "Dup e864da", "subject": "dup-e864da", "status": "invited", "version": 1, "created_at": "2026-12-22T10:38:36.100950+00:00", "updated_at": "2026-12-22T10:38:36.100950+00:00", "role_grants": [], "circles": [], "project_grants": []}
+A1: POST /api/v1/admin/invitations  body={"subject": "dup-e864da", "display_name": "Dup e864da"}  Idempotency-Key=val-invite-e864da
+   -> 201 {"id": "d5b1e249-3d6b-44ce-894a-f23f460cb581", "status": "invited", "circles": [], "subject": "dup-e864da", "version": 1, "created_at": "2026-12-22T10:38:36.100950+00:00", "updated_at": "2026-12-22T10:38:36.100950+00:00", "role_grants": [], "display_name": "Dup e864da", "project_grants": []}  [Idempotent-Replay]
 [PASS] identical invitation retry replays the same result
 A1: GET /api/v1/admin/memberships
-   -> 200 {"items": [{"id": "09a9a05a-eccd-4f76-b205-fdb162a724e8", "display_name": "A1 Admin", "subject": "a1", "status": "active", "version": 1, "created_at": "2026-12-21T17:48:58.417899+00:00", "updated_at": "2026-12-21T17:48:58.417899+00:00"}, {"id": "e9230e98-20ee-4fb1-abee-fdbdab4a51bf", "display_name": "Dup 2e7634", "subject": "dup-2e7634", "status": "invited", "version": 1, "created_at": "2026-12-21T17:49:28.311607+00:00", "updated_at": "2026-12-21T17:49:28.311607+00:00"}, {"id": "b76f87db-93d8-4559-8425-391c8ac9b98b", "display_name": "F1 Facilitator", "subject": "f1", "status": "active", "version": 2, "created_at": "2026-12-21T17:48:58.417899+00:00", "updated_at": "2026-12-21T17:49:27.679740+ …
+   -> 200 {"items": [{"id": "afbfd731-0464-491d-8111-f35e4b11e428", "display_name": "A1 Admin", "subject": "a1", "status": "active", "version": 1, "created_at": "2026-12-22T10:37:20.453753+00:00", "updated_at": "2026-12-22T10:37:20.453753+00:00"}, {"id": "d5b1e249-3d6b-44ce-894a-f23f460cb581", "display_name": "Dup e864da", "subject": "dup-e864da", "status": "invited", "version": 1, "created_at": "2026-12-22T10:38:36.100950+00:00", "updated_at": "2026-12-22T10:38:36.100950+00:00"}, {"id": "3bba3a75-d307-4dc7-9d18-d812f39588c8", "display_name": "F1 Facilitator", "subject": "f1", "status": "active", "version": 2, "created_at": "2026-12-22T10:37:20.453753+00:00", "updated_at": "2026-12-22T10:38:35.557320+ …
 [PASS] only one membership exists for the retried invitation
-A1: POST /api/v1/admin/invitations  body={"subject": "dup-2e7634", "display_name": "Changed"}  Idempotency-Key=val-invite-2e7634
+A1: POST /api/v1/admin/invitations  body={"subject": "dup-e864da", "display_name": "Changed"}  Idempotency-Key=val-invite-e864da
    -> 409 {"error": {"code": "IDEMPOTENCY_KEY_REUSED"}}
 [PASS] same key with different content is refused (409)
-A1: PUT /api/v1/project-references/af9427d5-d67d-48c5-8875-fc432b43f1de/grants  body={"version": 1, "grants": [{"membership_id": "43b81568-c6dc-4ac2-8194-8b06c8635fcd", "rights": "contribute"}, {"membership_id": "27eeb71a-d5d3-4c7c-9bba-c7421d689240", "rights": "view"}]}  Idempotency-Key=val-grants-2e7634
-   -> 200 {"id": "af9427d5-d67d-48c5-8875-fc432b43f1de", "source_kind": "synthetic", "external_key": "OPS-2", "title": "BuildTwo", "classification": "confidential", "my_access": "manage", "version": 2, "grants": [{"membership_id": "43b81568-c6dc-4ac2-8194-8b06c8635fcd", "display_name": "L2 Learner", "rights": "contribute", "since": "2026-12-21T17:48:58.417899+00:00"}, {"membership_id": "27eeb71a-d5d3-4c7c-9bba-c7421d689240", "display_name": "L3 Learner", "rights": "view", "since": "2026-12-21T17:49:28.453098+00:00"}]}
-A1: PUT /api/v1/project-references/af9427d5-d67d-48c5-8875-fc432b43f1de/grants  body={"version": 1, "grants": [{"membership_id": "43b81568-c6dc-4ac2-8194-8b06c8635fcd", "rights": "contribute"}, {"membership_id": "27eeb71a-d5d3-4c7c-9bba-c7421d689240", "rights": "view"}]}  Idempotency-Key=val-grants-2e7634
-   -> 200 {"id": "af9427d5-d67d-48c5-8875-fc432b43f1de", "title": "BuildTwo", "grants": [{"since": "2026-12-21T17:48:58.417899+00:00", "rights": "contribute", "display_name": "L2 Learner", "membership_id": "43b81568-c6dc-4ac2-8194-8b06c8635fcd"}, {"since": "2026-12-21T17:49:28.453098+00:00", "rights": "view", "display_name": "L3 Learner", "membership_id": "27eeb71a-d5d3-4c7c-9bba-c7421d689240"}], "version": 2, "my_access": "manage", "source_kind": "synthetic", "external_key": "OPS-2", "classification": "confidential"}  [Idempotent-Replay]
+A1: PUT /api/v1/project-references/9a539f13-f547-4c43-b7a2-45972200c9bc/grants  body={"version": 1, "grants": [{"membership_id": "6d603925-be8b-41d8-97ac-2381ddc462c8", "rights": "contribute"}, {"membership_id": "63ec38b0-2b82-4295-a608-572aad3df11d", "rights": "view"}]}  Idempotency-Key=val-grants-e864da
+   -> 200 {"id": "9a539f13-f547-4c43-b7a2-45972200c9bc", "source_kind": "synthetic", "external_key": "OPS-2", "title": "BuildTwo", "classification": "confidential", "my_access": "manage", "version": 2, "grants": [{"membership_id": "6d603925-be8b-41d8-97ac-2381ddc462c8", "display_name": "L2 Learner", "rights": "contribute", "since": "2026-12-22T10:37:20.453753+00:00"}, {"membership_id": "63ec38b0-2b82-4295-a608-572aad3df11d", "display_name": "L3 Learner", "rights": "view", "since": "2026-12-22T10:38:36.228783+00:00"}]}
+A1: PUT /api/v1/project-references/9a539f13-f547-4c43-b7a2-45972200c9bc/grants  body={"version": 1, "grants": [{"membership_id": "6d603925-be8b-41d8-97ac-2381ddc462c8", "rights": "contribute"}, {"membership_id": "63ec38b0-2b82-4295-a608-572aad3df11d", "rights": "view"}]}  Idempotency-Key=val-grants-e864da
+   -> 200 {"id": "9a539f13-f547-4c43-b7a2-45972200c9bc", "title": "BuildTwo", "grants": [{"since": "2026-12-22T10:37:20.453753+00:00", "rights": "contribute", "display_name": "L2 Learner", "membership_id": "6d603925-be8b-41d8-97ac-2381ddc462c8"}, {"since": "2026-12-22T10:38:36.228783+00:00", "rights": "view", "display_name": "L3 Learner", "membership_id": "63ec38b0-2b82-4295-a608-572aad3df11d"}], "version": 2, "my_access": "manage", "source_kind": "synthetic", "external_key": "OPS-2", "classification": "confidential"}  [Idempotent-Replay]
 [PASS] identical grant retry changes the version once
-A1: PUT /api/v1/project-references/af9427d5-d67d-48c5-8875-fc432b43f1de/grants  body={"version": 1, "grants": [{"membership_id": "43b81568-c6dc-4ac2-8194-8b06c8635fcd", "rights": "contribute"}, {"membership_id": "27eeb71a-d5d3-4c7c-9bba-c7421d689240", "rights": "view"}]}
+A1: PUT /api/v1/project-references/9a539f13-f547-4c43-b7a2-45972200c9bc/grants  body={"version": 1, "grants": [{"membership_id": "6d603925-be8b-41d8-97ac-2381ddc462c8", "rights": "contribute"}, {"membership_id": "63ec38b0-2b82-4295-a608-572aad3df11d", "rights": "view"}]}
    -> 409 {"error": {"code": "VERSION_CONFLICT", "current_version": 2}}
 [PASS] stale version refused with current version
 # Wrong-organization references (Beta member / Beta circle / Beta project) inside Alpha commands
-A1: PUT /api/v1/project-references/af9427d5-d67d-48c5-8875-fc432b43f1de/grants  body={"version": 2, "grants": [{"membership_id": "e5ed93d4-ba9b-4c8f-a0e2-7af66d7ec490"}]}
+A1: PUT /api/v1/project-references/9a539f13-f547-4c43-b7a2-45972200c9bc/grants  body={"version": 2, "grants": [{"membership_id": "2d192902-8da0-4eb4-adf4-4fc73563fd4e"}]}
    -> 404 {"error": {"code": "NOT_FOUND"}}
 [PASS] Alpha project grant to a Beta member rejected
-A1: POST /api/v1/circles/e25ee3b5-fcdb-4642-b12e-a79d3bf45cb3/members  body={"membership_id": "e5ed93d4-ba9b-4c8f-a0e2-7af66d7ec490"}
+A1: POST /api/v1/circles/8c2002ad-6973-4f95-8077-eeb6350e38b7/members  body={"membership_id": "2d192902-8da0-4eb4-adf4-4fc73563fd4e"}
    -> 404 {"error": {"code": "NOT_FOUND"}}
 [PASS] Beta member cannot be enrolled in an Alpha circle
-A1: PATCH /api/v1/admin/memberships/43b81568-c6dc-4ac2-8194-8b06c8635fcd  body={"version": 1, "add_role_grants": [{"role": "facilitator", "scope_id": "2a9c28c7-0532-440d-a3e0-96c7c72b8067"}]}
+A1: PATCH /api/v1/admin/memberships/6d603925-be8b-41d8-97ac-2381ddc462c8  body={"version": 1, "add_role_grants": [{"role": "facilitator", "scope_id": "2be6ff3c-a1fd-4e1b-b002-e97762676c4a"}]}
    -> 404 {"error": {"code": "NOT_FOUND"}}
 [PASS] facilitator grant scoped to a Beta object rejected
-A1: PATCH /api/v1/admin/memberships/43b81568-c6dc-4ac2-8194-8b06c8635fcd  body={"version": 1, "add_role_grants": [{"role": "project_owner", "scope_id": "2f92ba77-0271-4dce-9bd9-12374c947139"}]}
+A1: PATCH /api/v1/admin/memberships/6d603925-be8b-41d8-97ac-2381ddc462c8  body={"version": 1, "add_role_grants": [{"role": "project_owner", "scope_id": "a010f5c8-5d71-401f-bc8e-b7e363b48b40"}]}
    -> 404 {"error": {"code": "NOT_FOUND"}}
 [PASS] project_owner grant scoped to a Beta object rejected
-A1: GET /api/v1/admin/memberships/43b81568-c6dc-4ac2-8194-8b06c8635fcd
-   -> 200 {"id": "43b81568-c6dc-4ac2-8194-8b06c8635fcd", "display_name": "L2 Learner", "subject": "l2", "status": "active", "version": 1, "created_at": "2026-12-21T17:48:58.417899+00:00", "updated_at": "2026-12-21T17:48:58.417899+00:00", "role_grants": [], "circles": [{"id": "b41e4855-1b99-4584-abbc-3e514db59ea7", "key": "c2", "name": "Circle Two", "role": "learner", "joined_at": "2026-12-21T17:48:58.417899+00:00"}], "project_grants": [{"project_ref_id": "af9427d5-d67d-48c5-8875-fc432b43f1de", "external_key": "OPS-2", "title": "BuildTwo", "rights": "contribute"}]}
+A1: GET /api/v1/admin/memberships/6d603925-be8b-41d8-97ac-2381ddc462c8
+   -> 200 {"id": "6d603925-be8b-41d8-97ac-2381ddc462c8", "display_name": "L2 Learner", "subject": "l2", "status": "active", "version": 1, "created_at": "2026-12-22T10:37:20.453753+00:00", "updated_at": "2026-12-22T10:37:20.453753+00:00", "role_grants": [], "circles": [{"id": "1a8f832e-4356-4b36-bb1d-2be738047744", "key": "c2", "name": "Circle Two", "role": "learner", "joined_at": "2026-12-22T10:37:20.453753+00:00"}], "project_grants": [{"project_ref_id": "9a539f13-f547-4c43-b7a2-45972200c9bc", "external_key": "OPS-2", "title": "BuildTwo", "rights": "contribute"}]}
 [PASS] L2 gained no role grants and kept its version
