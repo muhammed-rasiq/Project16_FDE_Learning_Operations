@@ -29,3 +29,5 @@ Repomix secret scan: the first pack at 60ed8c9 excluded 3 files because a negati
 Not exercised in P02: worker-side revocation (no worker jobs; GAP-008). Optional automation scripts/p02_browser_journeys.py was not used for this evidence.
 Registers: docs/gap-analysis/GAP_REGISTER.csv (GAP-005..013 dispositions per senior review; GAP-014 new) | docs/Customer_Validation_Queue/P02_Business_Questions.md (CQ-P02-001)
 Transcripts never contain session cookies or CSRF tokens.
+
+Acceptance: P02 PASS WITH ACCEPTED LIMITATIONS (P02 correction review 2026-12-23) at tested commit 094205af3f8406e33ed145f41a118c3d591ceb9e, evidence commit 56e0c1185d6f34643a614f40cc4dcb285d905239, Repomix p02-review2 (155 files, SHA-256 816e7fdab5eae7cfcb4fbdda9838a5b1710f652428630419578667dcdfffb6ba). Accepted limitation: worker-side revocation NOT EXERCISED (GAP-008); GAP-013 open privacy limitation (synthetic only).
