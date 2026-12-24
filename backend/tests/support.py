@@ -142,6 +142,11 @@ class DataFactory:
         with engine.begin() as connection:
             if self.orgs:  # P02 append-only rows may be purged only by explicit test cleanup
                 connection.execute(text("SELECT set_config('fde.allow_purge', 'on', true)"))
+                # P03 rows first: they point at P02 revisions and at each other.
+                connection.execute(text("UPDATE agenda_item SET carried_followup_id = NULL WHERE org_id = ANY(:o)"),
+                                   {"o": self.orgs})
+                for table in ("session_addendum", "recap_revision", "followup_item", "agenda_item", "session"):
+                    connection.execute(text(f"DELETE FROM {table} WHERE org_id = ANY(:o)"), {"o": self.orgs})
                 connection.execute(text("UPDATE checkin SET latest_revision_id = NULL WHERE org_id = ANY(:o)"),
                                    {"o": self.orgs})
                 for table in ("scoped_evidence_ref", "checkin_revision", "checkin"):

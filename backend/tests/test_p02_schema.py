@@ -5,11 +5,13 @@ like the P01 schema tests. Constraint violations run inside savepoints.
 """
 import unittest
 
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.db import engine
-from app.schema import expected_revision
+from app.schema import ALEMBIC_INI, expected_revision
 from tests.support import DataFactory
 from tests.test_p01_schema import SchemaScenario
 
@@ -61,7 +63,9 @@ class P02SchemaTest(unittest.TestCase):
     def test_database_is_at_p02_head(self):
         revision = self.connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
         self.assertEqual(revision, expected_revision())
-        self.assertEqual(revision, "0003_p02_checkins")
+        # P02's migration must stay in the applied history as later phases add revisions.
+        scripts = ScriptDirectory.from_config(Config(str(ALEMBIC_INI)))
+        self.assertIn("0003_p02_checkins", {script.revision for script in scripts.walk_revisions()})
 
     def test_checkin_with_linear_revision_chain(self):
         k = self.checkin(project=self.s.p_alpha)

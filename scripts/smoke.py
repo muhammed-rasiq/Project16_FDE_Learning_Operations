@@ -6,7 +6,7 @@ from urllib.request import urlopen
 from uuid import UUID
 
 # Alembic head expected after all migrations; update together with each new migration.
-EXPECTED_REVISION = "0003_p02_checkins"
+EXPECTED_REVISION = "0004_p03_sessions"
 
 
 def read(url):

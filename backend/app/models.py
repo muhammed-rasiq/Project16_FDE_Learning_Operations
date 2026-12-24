@@ -1,4 +1,4 @@
-"""SQLAlchemy 2 models for P01 (0002_p01_org_scope) and P02 (0003_p02_checkins).
+"""SQLAlchemy 2 models for P01 (0002_p01_org_scope), P02 (0003_p02_checkins) and P03 (0004_p03_sessions).
 
 The migration is the source of truth for the schema; tests compare these models
 against the migrated database so the two cannot drift silently.
@@ -6,7 +6,7 @@ against the migrated database so the two cannot drift silently.
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import (CheckConstraint, Date, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer,
+from sqlalchemy import (Boolean, CheckConstraint, Date, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer,
                         PrimaryKeyConstraint, Text, UniqueConstraint, text)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -362,3 +362,208 @@ class ScopedEvidenceRef(Base):
     opaque_reference: Mapped[str] = mapped_column(Text)
     classification: Mapped[str] = mapped_column(Text, server_default=text("'restricted'"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=NOW)
+
+
+# ---- P03 (migration 0004_p03_sessions) ------------------------------------------
+
+
+def _member(column, name):
+    return ForeignKeyConstraint(["org_id", column], ["membership.org_id", "membership.principal_id"],
+                                name=name, ondelete="RESTRICT")
+
+
+def _uuid(nullable: bool = False):
+    return mapped_column(UUID(as_uuid=True), nullable=nullable)
+
+
+def _when(nullable: bool = False):
+    return mapped_column(DateTime(timezone=True), nullable=nullable, server_default=None if nullable else NOW)
+
+
+class Session(Base):
+    __tablename__ = "session"
+    __table_args__ = (
+        UniqueConstraint("org_id", "id", name="uq_session_org_id"),
+        ForeignKeyConstraint(["org_id", "circle_id"], ["circle.org_id", "circle.id"],
+                             name="fk_session_circle", ondelete="RESTRICT"),
+        _member("created_by", "fk_session_created_by"),
+        CheckConstraint("mode IN ('live','hybrid','async')", name="ck_session_mode"),
+        CheckConstraint("state IN ('planned','open','closed','published','cancelled')", name="ck_session_state"),
+        CheckConstraint("char_length(timezone) BETWEEN 1 AND 64", name="ck_session_timezone"),
+        CheckConstraint("cadence_version > 0 AND version > 0", name="ck_session_versions"),
+        CheckConstraint("duration_minutes BETWEEN 5 AND 480", name="ck_session_duration"),
+        CheckConstraint("(state = 'cancelled') = (cancel_reason IS NOT NULL AND cancelled_at IS NOT NULL)",
+                        name="ck_session_cancellation"),
+        CheckConstraint("cancel_reason IS NULL OR cancel_reason ~ '[^[:space:]]' "
+                           "AND char_length(cancel_reason) <= 500",
+                        name="ck_session_cancel_reason"),
+        CheckConstraint("(state IN ('closed','published')) <= (opened_at IS NOT NULL AND closed_at IS NOT NULL)",
+                        name="ck_session_closed_times"),
+        CheckConstraint("(state = 'published') = (published_at IS NOT NULL)", name="ck_session_published"),
+        Index("uq_session_circle_start", "org_id", "circle_id", "starts_at", unique=True,
+              postgresql_where=text("state <> 'cancelled'")),
+        Index("ix_session_circle_starts", "org_id", "circle_id", "starts_at", "id"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    circle_id: Mapped[uuid.UUID] = _uuid()
+    mode: Mapped[str] = mapped_column(Text)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    timezone: Mapped[str] = mapped_column(Text)
+    cadence_version: Mapped[int] = mapped_column(Integer)
+    duration_minutes: Mapped[int] = mapped_column(Integer, server_default=text("60"))
+    state: Mapped[str] = mapped_column(Text, server_default=text("'planned'"))
+    cancel_reason: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[uuid.UUID] = _uuid()
+    version: Mapped[int] = _version()
+    created_at: Mapped[datetime] = _when()
+    opened_at: Mapped[datetime | None] = _when(True)
+    closed_at: Mapped[datetime | None] = _when(True)
+    published_at: Mapped[datetime | None] = _when(True)
+    cancelled_at: Mapped[datetime | None] = _when(True)
+
+
+class FollowupItem(Base):
+    __tablename__ = "followup_item"
+    __table_args__ = (
+        UniqueConstraint("org_id", "id", name="uq_followup_item_org_id"),
+        ForeignKeyConstraint(["org_id", "session_id"], ["session.org_id", "session.id"],
+                             name="fk_followup_item_session", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["org_id", "session_id", "agenda_item_id"],
+                             ["agenda_item.org_id", "agenda_item.session_id", "agenda_item.id"],
+                             name="fk_followup_item_agenda_item", ondelete="RESTRICT", use_alter=True),
+        _member("owner_principal_id", "fk_followup_item_owner"),
+        _member("created_by", "fk_followup_item_created_by"),
+        CheckConstraint("title ~ '[^[:space:]]' AND char_length(title) <= 280", name="ck_followup_item_title"),
+        CheckConstraint("state IN ('open','done','dropped')", name="ck_followup_item_state"),
+        CheckConstraint("(state = 'open') = (closed_at IS NULL)", name="ck_followup_item_closed"),
+        CheckConstraint("version > 0", name="ck_followup_item_version"),
+        Index("ix_followup_item_owner", "org_id", "owner_principal_id", "state"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    session_id: Mapped[uuid.UUID] = _uuid()
+    agenda_item_id: Mapped[uuid.UUID | None] = _uuid(True)
+    owner_principal_id: Mapped[uuid.UUID] = _uuid()
+    title: Mapped[str] = mapped_column(Text)
+    due_on: Mapped[date | None] = mapped_column(Date)
+    state: Mapped[str] = mapped_column(Text, server_default=text("'open'"))
+    created_by: Mapped[uuid.UUID] = _uuid()
+    version: Mapped[int] = _version()
+    created_at: Mapped[datetime] = _when()
+    closed_at: Mapped[datetime | None] = _when(True)
+
+
+class AgendaItem(Base):
+    __tablename__ = "agenda_item"
+    __table_args__ = (
+        UniqueConstraint("org_id", "id", name="uq_agenda_item_org_id"),
+        UniqueConstraint("org_id", "session_id", "id", name="uq_agenda_item_session_id"),
+        UniqueConstraint("session_id", "position", name="uq_agenda_item_position",
+                         deferrable=True, initially="DEFERRED"),
+        ForeignKeyConstraint(["org_id", "session_id"], ["session.org_id", "session.id"],
+                             name="fk_agenda_item_session", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["org_id", "source_checkin_id", "source_revision_id"],
+                             ["checkin_revision.org_id", "checkin_revision.checkin_id", "checkin_revision.id"],
+                             name="fk_agenda_item_source_revision", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["org_id", "carried_followup_id"], ["followup_item.org_id", "followup_item.id"],
+                             name="fk_agenda_item_carried_followup", ondelete="RESTRICT"),
+        _member("added_by", "fk_agenda_item_added_by"),
+        CheckConstraint("origin IN ('async','live','carried')", name="ck_agenda_item_origin"),
+        CheckConstraint(
+            "(origin = 'async') = (source_checkin_id IS NOT NULL AND source_revision_id IS NOT NULL) "
+            "AND (origin = 'carried') = (carried_followup_id IS NOT NULL) "
+            "AND (origin <> 'live' OR topic IS NOT NULL)", name="ck_agenda_item_source"),
+        CheckConstraint("topic IS NULL OR topic ~ '[^[:space:]]' AND char_length(topic) <= 280",
+                        name="ck_agenda_item_topic"),
+        CheckConstraint("decision IS NULL OR char_length(decision) <= 4000", name="ck_agenda_item_decision"),
+        CheckConstraint("status IN ('queued','discussing','discussed','parked')", name="ck_agenda_item_status"),
+        CheckConstraint("timebox_minutes IS NULL OR timebox_minutes BETWEEN 1 AND 240",
+                        name="ck_agenda_item_timebox"),
+        CheckConstraint("position > 0 AND version > 0", name="ck_agenda_item_numbers"),
+        Index("uq_agenda_item_source", "session_id", "source_checkin_id", unique=True,
+              postgresql_where=text("source_checkin_id IS NOT NULL")),
+        Index("uq_agenda_item_carried", "session_id", "carried_followup_id", unique=True,
+              postgresql_where=text("carried_followup_id IS NOT NULL")),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    session_id: Mapped[uuid.UUID] = _uuid()
+    position: Mapped[int] = mapped_column(Integer)
+    origin: Mapped[str] = mapped_column(Text)
+    source_checkin_id: Mapped[uuid.UUID | None] = _uuid(True)
+    source_revision_id: Mapped[uuid.UUID | None] = _uuid(True)
+    carried_followup_id: Mapped[uuid.UUID | None] = _uuid(True)
+    topic: Mapped[str | None] = mapped_column(Text)
+    decision: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, server_default=text("'queued'"))
+    early: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    timebox_minutes: Mapped[int | None] = mapped_column(Integer)
+    added_by: Mapped[uuid.UUID] = _uuid()
+    version: Mapped[int] = _version()
+    created_at: Mapped[datetime] = _when()
+    updated_at: Mapped[datetime] = _when()
+
+
+class RecapRevision(Base):
+    __tablename__ = "recap_revision"
+    __table_args__ = (
+        UniqueConstraint("org_id", "id", name="uq_recap_revision_org_id"),
+        UniqueConstraint("org_id", "session_id", "id", name="uq_recap_revision_session_id"),
+        UniqueConstraint("session_id", "content_version", name="uq_recap_revision_version"),
+        UniqueConstraint("supersedes_id", name="uq_recap_revision_supersedes"),
+        ForeignKeyConstraint(["org_id", "session_id"], ["session.org_id", "session.id"],
+                             name="fk_recap_revision_session", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["org_id", "session_id", "supersedes_id"],
+                             ["recap_revision.org_id", "recap_revision.session_id", "recap_revision.id"],
+                             name="fk_recap_revision_supersedes"),
+        _member("created_by", "fk_recap_revision_created_by"),
+        CheckConstraint("content ~ '[^[:space:]]' AND char_length(content) <= 8000", name="ck_recap_revision_content"),
+        CheckConstraint("visibility IN ('circle','facilitators')", name="ck_recap_revision_visibility"),
+        CheckConstraint("(content_version = 1) = (supersedes_id IS NULL) "
+                        "AND (supersedes_id IS NULL) = (correction_reason IS NULL)", name="ck_recap_revision_chain"),
+        CheckConstraint("correction_reason IS NULL OR correction_reason ~ '[^[:space:]]' "
+                        "AND char_length(correction_reason) <= 500", name="ck_recap_revision_reason"),
+        CheckConstraint("content_version > 0", name="ck_recap_revision_number"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    session_id: Mapped[uuid.UUID] = _uuid()
+    content_version: Mapped[int] = mapped_column(Integer)
+    content: Mapped[str] = mapped_column(Text)
+    snapshot: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    visibility: Mapped[str] = mapped_column(Text, server_default=text("'circle'"))
+    supersedes_id: Mapped[uuid.UUID | None] = _uuid(True)
+    correction_reason: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[uuid.UUID] = _uuid()
+    created_at: Mapped[datetime] = _when()
+
+
+class SessionAddendum(Base):
+    __tablename__ = "session_addendum"
+    __table_args__ = (
+        UniqueConstraint("org_id", "id", name="uq_session_addendum_org_id"),
+        ForeignKeyConstraint(["org_id", "session_id", "recap_id"],
+                             ["recap_revision.org_id", "recap_revision.session_id", "recap_revision.id"],
+                             name="fk_session_addendum_recap", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["org_id", "source_checkin_id", "source_revision_id"],
+                             ["checkin_revision.org_id", "checkin_revision.checkin_id", "checkin_revision.id"],
+                             name="fk_session_addendum_source_revision", ondelete="RESTRICT"),
+        _member("author_principal_id", "fk_session_addendum_author"),
+        CheckConstraint("content ~ '[^[:space:]]' AND char_length(content) <= 4000",
+                        name="ck_session_addendum_content"),
+        CheckConstraint("scope IN ('circle','facilitators')", name="ck_session_addendum_scope"),
+        CheckConstraint("(source_checkin_id IS NULL) = (source_revision_id IS NULL)",
+                        name="ck_session_addendum_source"),
+        Index("ix_session_addendum_recap", "org_id", "recap_id", "created_at", "id"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    org_id: Mapped[uuid.UUID] = _org_fk()
+    session_id: Mapped[uuid.UUID] = _uuid()
+    recap_id: Mapped[uuid.UUID] = _uuid()
+    author_principal_id: Mapped[uuid.UUID] = _uuid()
+    content: Mapped[str] = mapped_column(Text)
+    scope: Mapped[str] = mapped_column(Text, server_default=text("'circle'"))
+    source_checkin_id: Mapped[uuid.UUID | None] = _uuid(True)
+    source_revision_id: Mapped[uuid.UUID | None] = _uuid(True)
+    created_at: Mapped[datetime] = _when()
