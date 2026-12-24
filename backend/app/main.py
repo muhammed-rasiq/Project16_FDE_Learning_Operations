@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app import api_p01, api_p02, identity
+from app import api_p01, api_p02, api_p03, identity
 from app.db import engine, settings
 from app.errors import ApiError, api_error_handler, validation_error_handler
 from app.schema import expected_revision
@@ -22,6 +22,7 @@ app.add_exception_handler(RequestValidationError, validation_error_handler)
 app.include_router(identity.router)
 app.include_router(api_p01.router)
 app.include_router(api_p02.router)
+app.include_router(api_p03.router)
 
 
 @app.middleware("http")
