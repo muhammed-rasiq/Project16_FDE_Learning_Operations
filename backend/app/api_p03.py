@@ -8,6 +8,11 @@ Routes
   POST /sessions/{id}/agenda                add a P02 update (pinned revision) or a live topic
   PUT  /sessions/{id}/agenda-order          reorder what the caller can see (e.g. an early speaker first)
   PATCH /sessions/{id}/agenda/{item}        status, discussion note, timebox, early flag (additive route)
+  POST /sessions/{id}/follow-ups            owned follow-up, optionally committing the item's note in the same step
+  PATCH /sessions/{id}/follow-ups/{f}       owner or facilitator marks done / dropped / open (additive route)
+  POST /sessions/{id}/recaps                recap revision with frozen snapshot; corrections name their predecessor
+  POST /sessions/{id}/addenda               late addition by a circle participant, kept apart from the recap
+  GET  /sessions/{id}/brief                 catch-up brief (facilitators also get a preview before publishing)
 
 Access
 - Facilitators of the circle (several may exist, CQ-P01-001) plan and move sessions.
@@ -284,6 +289,7 @@ ITEM_STATUS = Literal["queued", "discussing", "discussed", "parked"]
 class AgendaAdd(Strict):
     source_checkin_id: Optional[uuid.UUID] = None
     topic: Optional[str] = Field(default=None, max_length=280)
+    carried_followup_id: Optional[uuid.UUID] = None
     timebox_minutes: Optional[int] = Field(default=None, ge=1, le=240)
     early: bool = False
 
@@ -327,7 +333,9 @@ AGENDA_SQL = """
 """
 
 
-def _item_visible(row, me, projects) -> bool:
+def _item_visible(row, me, projects, carried_ok=None) -> bool:
+    if row.origin == "carried":
+        return carried_ok is None or row.carried_followup_id in carried_ok
     if row.origin != "async":
         return True
     if row.author_principal_id == me:
@@ -342,7 +350,9 @@ def visible_agenda(connection, session, session_id):
     projects = scope.visible_project_ids(connection, session.org_id, session.principal_id)
     rows = connection.execute(text(AGENDA_SQL + " ORDER BY a.position"),
                               {"o": session.org_id, "s": session_id}).all()
-    return [r for r in rows if _item_visible(r, session.principal_id, projects)]
+    carried = {r.carried_followup_id for r in rows if r.origin == "carried"}
+    carried_ok = {f for f in carried if followup_visible(connection, session, f)}
+    return [r for r in rows if _item_visible(r, session.principal_id, projects, carried_ok)]
 
 
 def _links(connection, org_id, revision_ids):
@@ -389,8 +399,14 @@ def agenda_view(connection, session, srow):
                    [r.source_revision_id for r in rows if r.origin == "async" and r.project_ref_id])
     body = {"session": session_view(connection, session, srow),
             "items": [item_view(r, n, session.principal_id, links) for n, r in enumerate(rows, start=1)]}
-    if is_facilitator(connection, session, srow.circle_id) and srow.state in EDITABLE:
+    facilitator = is_facilitator(connection, session, srow.circle_id)
+    if facilitator and srow.state in EDITABLE:
         body["candidates"] = candidates_view(connection, session, srow)
+        body["carry_candidates"] = carry_candidates(connection, session, srow)
+    if facilitator and srow.state in NOTES_OPEN:
+        body["owners"] = eligible_owners(connection, session.org_id, srow.circle_id)
+    body["followups"] = [followup_view(f, session.principal_id)
+                         for f in session_followups(connection, session, srow.id)]
     return body
 
 
@@ -452,7 +468,7 @@ def get_agenda(session_id: str, session: SessionContext = Depends(require_sessio
 @router.post("/sessions/{session_id}/agenda", status_code=201)
 def add_agenda_item(session_id: str, body: AgendaAdd, request: Request,
                     session: SessionContext = Depends(require_session)):
-    if (body.source_checkin_id is None) == (body.topic is None):
+    if sum(x is not None for x in (body.source_checkin_id, body.topic, body.carried_followup_id)) != 1:
         raise ApiError(422, "INVALID_REQUEST", fields=["source_checkin_id", "topic"])   # exactly one source
     sid = _authorize_facilitator_on(request, session, session_id, "agenda.add")
 
@@ -481,16 +497,32 @@ def add_agenda_item(session_id: str, body: AgendaAdd, request: Request,
                                   {"s": srow.id, "k": k.id}).first():
                 raise ApiError(409, "ALREADY_ON_AGENDA")
             source_revision = k.latest_revision_id
+        topic = body.topic
+        if body.carried_followup_id is not None:
+            f = connection.execute(text("""
+                SELECT f.id, f.title, f.state, f.session_id, s.circle_id, s.starts_at
+                FROM followup_item f JOIN session s ON s.org_id = f.org_id AND s.id = f.session_id
+                WHERE f.org_id = :o AND f.id = :f
+            """), {"o": session.org_id, "f": body.carried_followup_id}).first()
+            if (f is None or f.circle_id != srow.circle_id or f.session_id == srow.id
+                    or not followup_visible(connection, session, f.id)):
+                raise ApiError(404, "NOT_FOUND")
+            if f.state != "open":
+                raise ApiError(409, "FOLLOWUP_NOT_OPEN")
+            if connection.execute(text("SELECT 1 FROM agenda_item WHERE session_id = :s AND carried_followup_id = :f"),
+                                  {"s": srow.id, "f": f.id}).first():
+                raise ApiError(409, "ALREADY_ON_AGENDA")     # carrying never duplicates a commitment
+            topic = f"Carried: {f.title}"[:280]
+        origin = "async" if source_revision else ("carried" if body.carried_followup_id else "live")
         item_id = connection.execute(text("""
             INSERT INTO agenda_item(org_id, session_id, position, origin, source_checkin_id, source_revision_id,
-                                    topic, early, timebox_minutes, added_by)
-            VALUES (:o, :s, :p, :origin, :k, :r, :t, :e, :tb, :b) RETURNING id
-        """), {"o": session.org_id, "s": srow.id, "p": count[1] + 1,
-               "origin": "async" if source_revision else "live", "k": body.source_checkin_id, "r": source_revision,
-               "t": body.topic, "e": body.early, "tb": body.timebox_minutes, "b": session.principal_id}).scalar_one()
+                                    carried_followup_id, topic, early, timebox_minutes, added_by)
+            VALUES (:o, :s, :p, :origin, :k, :r, :f, :t, :e, :tb, :b) RETURNING id
+        """), {"o": session.org_id, "s": srow.id, "p": count[1] + 1, "origin": origin,
+               "k": body.source_checkin_id, "r": source_revision, "f": body.carried_followup_id,
+               "t": topic, "e": body.early, "tb": body.timebox_minutes, "b": session.principal_id}).scalar_one()
         connection.execute(text("UPDATE session SET version = version + 1 WHERE id = :s"), {"s": srow.id})
-        audit(connection, request, session, "agenda.add", "agenda_item", item_id, 1,
-              details={"origin": "async" if source_revision else "live"})
+        audit(connection, request, session, "agenda.add", "agenda_item", item_id, 1, details={"origin": origin})
         srow = connection.execute(text(SESSION_SQL + " AND s.id = :s"), {"o": session.org_id, "s": srow.id}).first()
         return 201, agenda_view(connection, session, srow)
 
@@ -551,3 +583,407 @@ def update_agenda_item(session_id: str, item_id: str, body: AgendaItemUpdate, re
 
     return run_command(request, session, body.model_dump(mode="json") | {"item": str(iid)}, handler,
                        replay=_agenda_replay(session, sid))
+
+
+# ---- follow-ups, recaps, addenda and brief (P03-B4) ------------------------------------
+#
+# A follow-up is visible to its owner, and to other participants unless it was raised from an agenda item
+# they cannot see (its title may describe restricted work). A carried agenda item follows the same rule.
+# Publishing freezes a recap snapshot (items, notes, statuses, milestones, follow-ups); readers see only the
+# snapshot entries they may see today. Corrections are successor revisions; the original stays readable.
+# Addenda are kept apart from the recap. Nothing here records or derives attendance.
+
+class FollowupCreate(Strict):
+    owner_principal_id: uuid.UUID
+    title: str = Field(max_length=280)
+    due_on: Optional[date] = None
+    agenda_item_id: Optional[uuid.UUID] = None
+    decision: Optional[str] = Field(default=None, max_length=4000)
+    item_expected_version: Optional[int] = Field(default=None, gt=0)
+
+    @field_validator("title")
+    @classmethod
+    def title_text(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("blank")
+        return value
+
+
+class FollowupUpdate(Strict):
+    expected_version: int = Field(gt=0)
+    state: Literal["open", "done", "dropped"]
+
+
+class RecapCreate(Strict):
+    content: str = Field(max_length=8000)
+    visibility: Literal["circle", "facilitators"] = "circle"
+    milestone_item_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
+    supersedes_id: Optional[uuid.UUID] = None
+    correction_reason: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("content")
+    @classmethod
+    def content_text(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("blank")
+        return value
+
+    @field_validator("correction_reason")
+    @classmethod
+    def reason_text(cls, value):
+        value = (value or "").strip()
+        return value or None
+
+
+class AddendumCreate(Strict):
+    content: str = Field(max_length=4000)
+    scope: Literal["circle", "facilitators"] = "circle"
+    source_checkin_id: Optional[uuid.UUID] = None
+
+    @field_validator("content")
+    @classmethod
+    def content_text(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("blank")
+        return value
+
+
+FOLLOWUP_SQL = """
+    SELECT f.*, owner.display_name AS owner_name, s.circle_id, s.starts_at AS session_starts_at
+    FROM followup_item f
+    JOIN principal owner ON owner.id = f.owner_principal_id
+    JOIN session s ON s.org_id = f.org_id AND s.id = f.session_id
+    WHERE f.org_id = :o
+"""
+
+
+def followup_visible(connection, session, followup_id, depth=0) -> bool:
+    f = connection.execute(text(FOLLOWUP_SQL + " AND f.id = :f"), {"o": session.org_id, "f": followup_id}).first()
+    if f is None:
+        return False
+    if f.owner_principal_id == session.principal_id or f.agenda_item_id is None:
+        return True
+    row = connection.execute(text(AGENDA_SQL + " AND a.id = :i"),
+                             {"o": session.org_id, "s": f.session_id, "i": f.agenda_item_id}).first()
+    if row is None:
+        return False
+    if row.origin == "carried":
+        return depth < 5 and followup_visible(connection, session, row.carried_followup_id, depth + 1)
+    projects = scope.visible_project_ids(connection, session.org_id, session.principal_id)
+    return _item_visible(row, session.principal_id, projects)
+
+
+def followup_view(f, me):
+    return {"id": str(f.id), "title": f.title, "due_on": _iso(f.due_on), "state": f.state, "version": f.version,
+            "owner": {"display_name": f.owner_name, "is_you": f.owner_principal_id == me},
+            "agenda_item_id": str(f.agenda_item_id) if f.agenda_item_id else None,
+            "session_id": str(f.session_id)}
+
+
+def session_followups(connection, session, session_id):
+    rows = connection.execute(text(FOLLOWUP_SQL + " AND f.session_id = :s ORDER BY f.created_at, f.id"),
+                              {"o": session.org_id, "s": session_id}).all()
+    return [f for f in rows if followup_visible(connection, session, f.id)]
+
+
+def eligible_owners(connection, org_id, circle_id):
+    rows = connection.execute(text(f"""
+        SELECT DISTINCT p.id, p.display_name FROM principal p
+        JOIN membership m ON m.principal_id = p.id AND m.org_id = :o AND m.status = 'active'
+        WHERE p.id IN (SELECT principal_id FROM circle_member WHERE org_id = :o AND circle_id = :c AND left_at IS NULL
+                       UNION SELECT principal_id FROM role_grant WHERE org_id = :o AND circle_id = :c
+                         AND role IN ('facilitator','mentor') AND {scope.ACTIVE})
+        ORDER BY p.display_name
+    """), {"o": org_id, "c": circle_id}).all()
+    return [{"principal_id": str(r.id), "display_name": r.display_name} for r in rows]
+
+
+def carry_candidates(connection, session, srow):
+    rows = connection.execute(text(FOLLOWUP_SQL + """
+          AND s.circle_id = :c AND f.state = 'open' AND f.session_id <> :s
+          AND NOT EXISTS (SELECT 1 FROM agenda_item a WHERE a.session_id = :s AND a.carried_followup_id = f.id)
+        ORDER BY f.created_at DESC, f.id DESC LIMIT 50
+    """), {"o": session.org_id, "c": srow.circle_id, "s": srow.id}).all()
+    return [followup_view(f, session.principal_id) for f in rows if followup_visible(connection, session, f.id)]
+
+
+def _session_row(connection, session, session_id):
+    return connection.execute(text(SESSION_SQL + " AND s.id = :s"), {"o": session.org_id, "s": session_id}).first()
+
+
+@router.post("/sessions/{session_id}/follow-ups", status_code=201)
+def create_followup(session_id: str, body: FollowupCreate, request: Request,
+                    session: SessionContext = Depends(require_session)):
+    if body.decision is not None and (body.agenda_item_id is None or body.item_expected_version is None):
+        raise ApiError(422, "INVALID_REQUEST", fields=["agenda_item_id", "item_expected_version"])
+    sid = _authorize_facilitator_on(request, session, session_id, "followup.create")
+
+    def handler(connection):
+        srow = _locked_session(connection, request, session, sid, "followup.create", NOTES_OPEN)
+        if scope.circle_participation(connection, session.org_id, body.owner_principal_id, srow.circle_id) is None:
+            raise ApiError(422, "INVALID_REQUEST", fields=["owner_principal_id"])   # owner must be in the circle
+        if body.agenda_item_id is not None:
+            item = next((r for r in visible_agenda(connection, session, srow.id) if r.id == body.agenda_item_id), None)
+            if item is None:
+                raise ApiError(404, "NOT_FOUND")
+            if body.decision is not None:     # the note and the follow-up are committed together
+                check_version(body.item_expected_version, item.version)
+                connection.execute(text("UPDATE agenda_item SET decision = :d, status = 'discussed', "
+                                        "version = version + 1, updated_at = now() WHERE id = :i"),
+                                   {"d": body.decision.strip() or None, "i": item.id})
+        fid = connection.execute(text("""
+            INSERT INTO followup_item(org_id, session_id, agenda_item_id, owner_principal_id, title, due_on,
+                                      created_by)
+            VALUES (:o, :s, :i, :w, :t, :d, :b) RETURNING id
+        """), {"o": session.org_id, "s": srow.id, "i": body.agenda_item_id, "w": body.owner_principal_id,
+               "t": body.title, "d": body.due_on, "b": session.principal_id}).scalar_one()
+        audit(connection, request, session, "followup.create", "followup_item", fid, 1,
+              details={"with_note": body.decision is not None})
+        return 201, agenda_view(connection, session, _session_row(connection, session, srow.id))
+
+    return run_command(request, session, body.model_dump(mode="json"), handler,
+                       replay=_agenda_replay(session, sid))
+
+
+@router.patch("/sessions/{session_id}/follow-ups/{followup_id}")
+def update_followup(session_id: str, followup_id: str, body: FollowupUpdate, request: Request,
+                    session: SessionContext = Depends(require_session)):
+    fid = scope.parse_id(followup_id)
+
+    def authorize(connection):
+        srow = load_session(connection, session, session_id)
+        f = connection.execute(text(FOLLOWUP_SQL + " AND f.id = :f AND f.session_id = :s"),
+                               {"o": session.org_id, "f": fid, "s": srow.id}).first()
+        if f is None or not followup_visible(connection, session, fid):
+            raise ApiError(404, "NOT_FOUND")
+        if f.owner_principal_id != session.principal_id and not is_facilitator(connection, session, srow.circle_id):
+            audit_denied(request, session, "followup.update")
+            raise ApiError(403, "FORBIDDEN")
+        return f
+
+    with engine.connect() as connection:
+        authorize(connection)
+
+    def handler(connection):
+        connection.execute(text("SELECT 1 FROM followup_item WHERE id = :f FOR UPDATE"), {"f": fid})
+        f = authorize(connection)
+        check_version(body.expected_version, f.version)
+        connection.execute(text("""
+            UPDATE followup_item SET state = :st, version = version + 1,
+                   closed_at = CASE WHEN :st = 'open' THEN NULL ELSE now() END WHERE id = :f
+        """), {"st": body.state, "f": fid})
+        audit(connection, request, session, "followup.update", "followup_item", fid, f.version + 1,
+              details={"state": body.state})
+        row = connection.execute(text(FOLLOWUP_SQL + " AND f.id = :f"), {"o": session.org_id, "f": fid}).first()
+        return 200, followup_view(row, session.principal_id)
+
+    def rebuild(connection, stored):
+        row = connection.execute(text(FOLLOWUP_SQL + " AND f.id = :f"), {"o": session.org_id, "f": fid}).first()
+        return followup_view(row, session.principal_id)
+
+    return run_command(request, session, body.model_dump(mode="json") | {"followup": str(fid)}, handler,
+                       replay=rebuild)
+
+
+def _snapshot(connection, session, srow, milestone_ids):
+    """Freeze every agenda item and follow-up of the session; readership is applied when it is read."""
+    items = connection.execute(text(AGENDA_SQL + " ORDER BY a.position"), {"o": session.org_id, "s": srow.id}).all()
+    followups = connection.execute(text(FOLLOWUP_SQL + " AND f.session_id = :s ORDER BY f.created_at, f.id"),
+                                   {"o": session.org_id, "s": srow.id}).all()
+    return {
+        "items": [{"agenda_item_id": str(r.id), "origin": r.origin, "topic": r.topic, "decision": r.decision,
+                   "status": r.status, "early": r.early,
+                   "source_revision_id": str(r.source_revision_id) if r.source_revision_id else None,
+                   "milestone": r.id in milestone_ids} for r in items],
+        "followups": [{"followup_id": str(f.id), "title": f.title, "owner_name": f.owner_name,
+                       "due_on": _iso(f.due_on), "state": f.state} for f in followups],
+    }
+
+
+@router.post("/sessions/{session_id}/recaps", status_code=201)
+def create_recap(session_id: str, body: RecapCreate, request: Request,
+                 session: SessionContext = Depends(require_session)):
+    sid = _authorize_facilitator_on(request, session, session_id, "recap.create")
+
+    def handler(connection):
+        srow = _locked_session(connection, request, session, sid, "recap.create", {"closed", "published"})
+        latest = connection.execute(text("SELECT id, content_version FROM recap_revision WHERE org_id = :o AND "
+                                         "session_id = :s ORDER BY content_version DESC LIMIT 1"),
+                                    {"o": session.org_id, "s": srow.id}).first()
+        if latest is None and (body.supersedes_id or body.correction_reason):
+            raise ApiError(422, "INVALID_REQUEST", fields=["supersedes_id", "correction_reason"])
+        if latest is not None:
+            if body.supersedes_id != latest.id:
+                raise ApiError(409, "RECAP_CONFLICT", current_recap_id=str(latest.id),
+                               current_version=latest.content_version)
+            if not body.correction_reason:
+                raise ApiError(422, "INVALID_REQUEST", fields=["correction_reason"])
+        visible = {r.id: r for r in visible_agenda(connection, session, srow.id)}
+        milestones = set(body.milestone_item_ids)
+        if any(m not in visible or visible[m].origin != "async" for m in milestones):
+            raise ApiError(422, "INVALID_REQUEST", fields=["milestone_item_ids"])   # shared updates only
+        number = (latest.content_version if latest else 0) + 1
+        recap_id = connection.execute(text("""
+            INSERT INTO recap_revision(org_id, session_id, content_version, content, snapshot, visibility,
+                                       supersedes_id, correction_reason, created_by)
+            VALUES (:o, :s, :n, :c, CAST(:snap AS jsonb), :v, :sup, :r, :b) RETURNING id
+        """), {"o": session.org_id, "s": srow.id, "n": number, "c": body.content,
+               "snap": json.dumps(_snapshot(connection, session, srow, milestones)), "v": body.visibility,
+               "sup": body.supersedes_id, "r": body.correction_reason, "b": session.principal_id}).scalar_one()
+        connection.execute(text("UPDATE session SET version = version + 1 WHERE id = :s"), {"s": srow.id})
+        audit(connection, request, session, "recap.create", "recap_revision", recap_id, number,
+              details={"content_version": number, "correction": latest is not None})
+        return 201, brief_view(connection, session, _session_row(connection, session, srow.id))
+
+    return run_command(request, session, body.model_dump(mode="json"), handler,
+                       replay=lambda connection, stored: brief_view(connection, session,
+                                                                    _session_row(connection, session, sid)))
+
+
+@router.post("/sessions/{session_id}/addenda", status_code=201)
+def create_addendum(session_id: str, body: AddendumCreate, request: Request,
+                    session: SessionContext = Depends(require_session)):
+    with engine.connect() as connection:
+        sid = load_session(connection, session, session_id).id       # any circle participant
+
+    def handler(connection):
+        srow = load_session(connection, session, sid, lock=True)
+        if srow.state != "published":
+            raise ApiError(409, "BRIEF_NOT_PUBLISHED")
+        recap = connection.execute(text("SELECT id, visibility FROM recap_revision WHERE org_id = :o AND "
+                                        "session_id = :s ORDER BY content_version DESC LIMIT 1"),
+                                   {"o": session.org_id, "s": srow.id}).first()
+        if recap.visibility == "facilitators" and not is_facilitator(connection, session, srow.circle_id):
+            raise ApiError(404, "NOT_FOUND")
+        source_revision = None
+        if body.source_checkin_id is not None:      # attach one of your own shared updates in this circle
+            k = connection.execute(text("""
+                SELECT k.latest_revision_id, k.circle_id, k.status, r.visibility FROM checkin k
+                JOIN checkin_revision r ON r.org_id = k.org_id AND r.id = k.latest_revision_id
+                WHERE k.org_id = :o AND k.id = :k AND k.author_principal_id = :me
+            """), {"o": session.org_id, "k": body.source_checkin_id, "me": session.principal_id}).first()
+            if (k is None or k.circle_id != srow.circle_id or k.status not in ("submitted", "corrected")
+                    or k.visibility != "circle"):
+                raise ApiError(404, "NOT_FOUND")
+            source_revision = k.latest_revision_id
+        addendum_id = connection.execute(text("""
+            INSERT INTO session_addendum(org_id, session_id, recap_id, author_principal_id, content, scope,
+                                         source_checkin_id, source_revision_id)
+            VALUES (:o, :s, :r, :a, :c, :sc, :k, :kr) RETURNING id
+        """), {"o": session.org_id, "s": srow.id, "r": recap.id, "a": session.principal_id, "c": body.content,
+               "sc": body.scope, "k": body.source_checkin_id if source_revision else None,
+               "kr": source_revision}).scalar_one()
+        audit(connection, request, session, "addendum.create", "session_addendum", addendum_id, 1,
+              details={"scope": body.scope, "with_update": source_revision is not None})
+        return 201, brief_view(connection, session, _session_row(connection, session, srow.id))
+
+    return run_command(request, session, body.model_dump(mode="json"), handler,
+                       replay=lambda connection, stored: brief_view(connection, session,
+                                                                    _session_row(connection, session, sid)))
+
+
+ADDENDA_SQL = """
+    SELECT d.*, author.display_name AS author_name, k.status AS checkin_status, k.project_ref_id,
+           r.summary AS source_summary, lr.visibility AS current_visibility
+    FROM session_addendum d
+    JOIN principal author ON author.id = d.author_principal_id
+    LEFT JOIN checkin k ON k.org_id = d.org_id AND k.id = d.source_checkin_id
+    LEFT JOIN checkin_revision r ON r.org_id = d.org_id AND r.id = d.source_revision_id
+    LEFT JOIN checkin_revision lr ON lr.org_id = k.org_id AND lr.id = k.latest_revision_id
+    WHERE d.org_id = :o AND d.session_id = :s
+"""
+
+
+def _addendum_visible(d, me, facilitator, projects):
+    if d.author_principal_id == me:
+        return True
+    if d.scope == "facilitators" and not facilitator:
+        return False
+    if d.source_checkin_id is not None:    # an attached update must still be readable
+        return (d.checkin_status in ("submitted", "corrected") and d.current_visibility == "circle"
+                and (d.project_ref_id is None or d.project_ref_id in projects))
+    return True
+
+
+def brief_view(connection, session, srow, addenda_after=(None, None), addenda_limit=50):
+    """The catch-up brief: published recap (or a facilitator's preview), permitted milestones and items,
+    follow-ups, the viewer's own open commitments in the circle, and addenda. Readership first."""
+    me = session.principal_id
+    facilitator = is_facilitator(connection, session, srow.circle_id)
+    revisions = connection.execute(text("""
+        SELECT r.*, p.display_name AS author_name FROM recap_revision r JOIN principal p ON p.id = r.created_by
+        WHERE r.org_id = :o AND r.session_id = :s ORDER BY r.content_version
+    """), {"o": session.org_id, "s": srow.id}).all()
+    published = srow.state == "published"
+    if not published and not facilitator:
+        raise ApiError(409, "BRIEF_NOT_PUBLISHED")
+    latest = revisions[-1] if revisions else None
+    if latest is not None and latest.visibility == "facilitators" and not facilitator:
+        raise ApiError(404, "NOT_FOUND")
+    projects = scope.visible_project_ids(connection, session.org_id, me)
+    rows = {r.id: r for r in visible_agenda(connection, session, srow.id)}
+    items, milestones = [], []
+    if latest is not None:
+        frozen = [i for i in latest.snapshot.get("items", []) if uuid.UUID(i["agenda_item_id"]) in rows]
+        links = _links(connection, session.org_id, [rows[uuid.UUID(i["agenda_item_id"])].source_revision_id
+                                                     for i in frozen if i["origin"] == "async"])
+        for number, i in enumerate(frozen, start=1):
+            view = item_view(rows[uuid.UUID(i["agenda_item_id"])], number, me, links)
+            view.update({"topic": i["topic"], "decision": i["decision"], "status": i["status"], "early": i["early"],
+                         "milestone": i["milestone"]})
+            view.pop("version", None)
+            items.append(view)
+            if i["milestone"]:
+                milestones.append(view)
+    followups = []
+    if latest is not None:
+        current = {f.id: f for f in session_followups(connection, session, srow.id)}
+        for f in latest.snapshot.get("followups", []):
+            row = current.get(uuid.UUID(f["followup_id"]))
+            if row is not None:
+                followups.append(followup_view(row, me) | {"state_at_recap": f["state"]})
+    mine = connection.execute(text(FOLLOWUP_SQL + """
+          AND s.circle_id = :c AND f.owner_principal_id = :me AND f.state = 'open'
+        ORDER BY f.due_on NULLS LAST, f.created_at LIMIT 50
+    """), {"o": session.org_id, "c": srow.circle_id, "me": me}).all()
+    adds = connection.execute(text(ADDENDA_SQL + """
+          AND (CAST(:m AS timestamptz) IS NULL OR (d.created_at, d.id) > (CAST(:m AS timestamptz), CAST(:i AS uuid)))
+        ORDER BY d.created_at, d.id
+    """), {"o": session.org_id, "s": srow.id, "m": addenda_after[0], "i": addenda_after[1]}).all()
+    adds = [d for d in adds if _addendum_visible(d, me, facilitator, projects)]
+    page = adds[:addenda_limit]
+
+    def recap_view(r):
+        return {"id": str(r.id), "content_version": r.content_version, "content": r.content,
+                "visibility": r.visibility, "created_at": _iso(r.created_at), "author": r.author_name,
+                "correction_reason": r.correction_reason}
+
+    return {
+        "status": "published" if published else "preview",
+        "session": session_view(connection, session, srow),
+        "recap": recap_view(latest) if latest else None,
+        "original_recap": recap_view(revisions[0]) if len(revisions) > 1 else None,
+        "revisions": [{"content_version": r.content_version, "created_at": _iso(r.created_at),
+                       "correction_reason": r.correction_reason} for r in revisions],
+        "items": items, "milestones": milestones, "followups": followups,
+        "my_open_followups": [followup_view(f, me) for f in mine],
+        "addenda": [{"id": str(d.id), "content": d.content, "scope": d.scope, "created_at": _iso(d.created_at),
+                     "author": {"display_name": d.author_name, "is_you": d.author_principal_id == me},
+                     "recap_version_at_time": next((r.content_version for r in revisions if r.id == d.recap_id), None),
+                     "attached_update": ({"checkin_id": str(d.source_checkin_id), "summary": d.source_summary}
+                                         if d.source_checkin_id else None)} for d in page],
+        "addenda_next_cursor": (_encode_cursor(page[-1].created_at, page[-1].id)
+                                if len(adds) > addenda_limit else None),
+        "attendance": "not recorded",
+    }
+
+
+@router.get("/sessions/{session_id}/brief")
+def get_brief(session_id: str, session: SessionContext = Depends(require_session),
+              addenda_cursor: Optional[str] = None, addenda_limit: int = Query(50, ge=1, le=100)):
+    after = _decode_cursor(addenda_cursor)
+    with engine.connect() as connection:
+        return brief_view(connection, session, load_session(connection, session, session_id), after, addenda_limit)
