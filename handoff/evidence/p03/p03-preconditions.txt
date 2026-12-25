@@ -1,0 +1,29 @@
+PRE · Fresh S2-P03 world and expected schema
+run 197569 · 2026-12-25T11:17:53.139037+00:00
+
+A1: GET /health/ready
+   -> 200 {"status": "ready", "schema_revision": "0004_p03_sessions"}
+[PASS] readiness at 0004_p03_sessions
+A1: GET /api/v1/circles
+   -> 200 {"items": [{"id": "ad28e121-709c-4f75-9155-be951be63f27", "key": "c1", "name": "Circle One", "timezone": "Asia/Kolkata", "cadence": {"weekday": 2, "frequency": "weekly", "local_time": "10:00"}, "cadence_version": 1, "status": "active", "version": 1, "my_access": "manage", "member_count": 3}, {"id": "10708c71-6eff-4f12-b042-4785173ce878", "key": "c2", "name": "Circle Two", "timezone": "Asia/Kolkata", "cadence": {"weekday": 2, "frequency": "weekly", "local_time": "10:00"}, "cadence_version": 1, "status": "active", "version": 1, "my_access": "manage", "member_count": 3}, {"id": "0fb8cfdf-d2f3-4df0-b02b-d1e38e4880c8", "key": "c3", "name": "Circle London", "timezone": "Europe/London", "cadence": {"weekday": 3, "frequency": "weekly", "local_time": "09:00"}, "cadence_version": 1, "status": "active", "version": 1, "my_access": "manage", "member_count": 2}]}
+[PASS] circles C1, C2 and C3 (Circle London, Europe/London) exist
+L1: GET /api/v1/check-ins/mine
+   -> 200 {"items": [{"id": "af7e5ff1-9847-4b8e-a6df-c938f999fcca", "circle": {"id": "ad28e121-709c-4f75-9155-be951be63f27", "name": "Circle One", "timezone": "Asia/Kolkata"}, "project": null, "window_key": "2026-12-25", "author": {"display_name": "L1 Learner", "is_you": true}, "current": {"summary": "Summary first: the fixture loader now reuses one connection, setup time halved.", "detail": null, "intent": "learning", "submitted_at": "2026-12-25T11:17:04.611282+00:00", "late": false, "evidence_links": [], "revision": 1, "visibility": "circle", "revised_at": "2026-12-25T11:17:04.611282+00:00"}, "status": "submitted", "version": 1, "created_at": "2026-12-25T11:17:04.609224+00:00", "updated_at": "2026-12-25T11:17:04.613154+00:00", "withdrawn_at": null, "project_hidden": false, "audience": {"kind": "circle", "circle_name": "Circle One", "requires_project": null, "description": "Members, facilitators  …
+L2: GET /api/v1/check-ins/mine
+   -> 200 {"items": [{"id": "6b8103ba-b4ed-4bbd-a5a6-f43500fe54b7", "circle": {"id": "10708c71-6eff-4f12-b042-4785173ce878", "name": "Circle Two", "timezone": "Asia/Kolkata"}, "project": null, "window_key": "2026-12-25", "author": {"display_name": "L2 Learner", "is_you": true}, "current": {"summary": "Posted in the wrong circle.", "detail": null, "intent": null, "submitted_at": "2026-12-25T11:17:04.631653+00:00", "late": false, "evidence_links": [], "revision": 1, "visibility": "circle", "revised_at": "2026-12-25T11:17:04.631653+00:00"}, "status": "withdrawn", "version": 2, "created_at": "2026-12-25T11:17:04.631113+00:00", "updated_at": "2026-12-25T11:17:04.632174+00:00", "withdrawn_at": "2026-12-25T11:17:04.632174+00:00", "project_hidden": false, "audience": {"kind": "circle", "circle_name": "Circle Two", "requires_project": null, "description": "Members, facilitators and mentors of Circle Two"}} …
+L3: GET /api/v1/check-ins/mine
+   -> 200 {"items": [{"id": "4b2e1a01-99df-45ac-b374-9dacb6560962", "circle": {"id": "10708c71-6eff-4f12-b042-4785173ce878", "name": "Circle Two", "timezone": "Asia/Kolkata"}, "project": null, "window_key": "2026-12-25", "author": {"display_name": "L3 Learner", "is_you": true}, "current": {"summary": "Draft: an idea about shared test data.", "detail": null, "intent": "discussion", "submitted_at": null, "late": false, "evidence_links": [], "revision": 1, "visibility": "circle", "revised_at": "2026-12-25T11:17:04.629270+00:00"}, "status": "draft", "version": 1, "created_at": "2026-12-25T11:17:04.628570+00:00", "updated_at": "2026-12-25T11:17:04.630016+00:00", "withdrawn_at": null, "project_hidden": false, "audience": {"kind": "circle", "circle_name": "Circle Two", "requires_project": null, "description": "Members, facilitators and mentors of Circle Two"}}, {"id": "709bc2d5-69ab-4134-a92c-ceda478c462 …
+L4: GET /api/v1/check-ins/mine
+   -> 200 {"items": [{"id": "c43b8487-cac6-4719-996f-a6ff90b974ae", "circle": {"id": "10708c71-6eff-4f12-b042-4785173ce878", "name": "Circle Two", "timezone": "Asia/Kolkata"}, "project": {"id": "95d38c4c-bc28-4b10-9155-641a83cd7199", "external_key": "OPS-2", "title": "BuildTwo"}, "window_key": "2026-12-25", "author": {"display_name": "L4 Learner", "is_you": true}, "current": {"summary": "BuildTwo: the retry-policy experiment did not help; notes are in the pull request.", "detail": null, "intent": "experience", "submitted_at": "2026-12-25T11:17:04.623905+00:00", "late": false, "evidence_links": [{"url": "https://git.example.test/alpha/build-two/pull/31", "classification": "confidential"}], "revision": 1, "visibility": "circle", "revised_at": "2026-12-25T11:17:04.623905+00:00"}, "status": "submitted", "version": 1, "created_at": "2026-12-25T11:17:04.622985+00:00", "updated_at": "2026-12-25T11:17:04. …
+F1: GET /api/v1/sessions?circle_id=ad28e121-709c-4f75-9155-be951be63f27
+   -> 200 {"items": [], "next_cursor": null, "can_plan": true}
+F1: GET /api/v1/sessions?circle_id=0fb8cfdf-d2f3-4df0-b02b-d1e38e4880c8
+   -> 200 {"items": [], "next_cursor": null, "can_plan": true}
+[PASS] S2-P03 is fresh (fixture updates untouched, no sessions yet)
+F2: GET /api/v1/sessions?circle_id=ad28e121-709c-4f75-9155-be951be63f27
+   -> 200 {"items": [], "next_cursor": null, "can_plan": true}
+M1: GET /api/v1/sessions?circle_id=ad28e121-709c-4f75-9155-be951be63f27
+   -> 200 {"items": [], "next_cursor": null, "can_plan": false}
+L2: GET /api/v1/sessions?circle_id=ad28e121-709c-4f75-9155-be951be63f27
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+[PASS] F2 and M1 take part in C1 (sessions list 200); L2 outside C1 gets 404

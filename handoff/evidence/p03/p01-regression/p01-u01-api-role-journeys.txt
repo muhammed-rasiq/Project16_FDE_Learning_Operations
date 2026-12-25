@@ -1,0 +1,21 @@
+U01 · Admin and learner role journeys (API side)
+run 0599a7 · 2026-12-25T11:13:23.312092+00:00
+
+A1: GET /api/v1/session/capabilities
+   -> 200 {"principal": {"display_name": "A1 Admin"}, "organization": {"id": "ce787ae9-7af6-4174-a15c-4cd539e4fd5c", "key": "alpha", "name": "Org Alpha"}, "roles": [{"role": "org_admin", "scope_type": "organization", "scope_id": "ce787ae9-7af6-4174-a15c-4cd539e4fd5c"}], "circles": [], "capabilities": ["audit.read", "circles.manage", "grants.manage", "members.manage", "projects.manage", "projects.view_authorized", "session.read"]}
+L1: GET /api/v1/session/capabilities
+   -> 200 {"principal": {"display_name": "L1 Learner"}, "organization": {"id": "ce787ae9-7af6-4174-a15c-4cd539e4fd5c", "key": "alpha", "name": "Org Alpha"}, "roles": [], "circles": [{"id": "0639ee9f-6949-43f5-9994-f340160f14fd", "key": "c2", "name": "Circle Two", "role": "learner"}], "capabilities": ["projects.view_authorized", "session.read"]}
+[PASS] admin capabilities include member, grant, circle, project and audit management
+[PASS] learner capabilities are view-only
+L1: GET /api/v1/admin/memberships
+   -> 403 {"error": {"code": "FORBIDDEN"}}
+[PASS] learner GET /api/v1/admin/memberships refused (403)
+L1: GET /api/v1/audit
+   -> 403 {"error": {"code": "FORBIDDEN"}}
+[PASS] learner GET /api/v1/audit refused (403)
+L1: POST /api/v1/project-references  body={"external_key": "X-1", "title": "X"}
+   -> 403 {"error": {"code": "FORBIDDEN"}}
+[PASS] learner POST /api/v1/project-references refused (403)
+A1: GET /api/v1/audit?limit=200
+   -> 200 {"items": [{"id": "432bb25f-c6bc-43af-9ab4-28f0f97f5cf2", "action": "project_ref.create", "target_type": "request", "target_id": null, "target_version": null, "result": "denied", "actor": "L1 Learner", "correlation_id": "e0d6f05e-0cbc-47ad-a3ca-697b9628c5b7", "details": {}, "created_at": "2026-12-25T11:13:23.507036+00:00"}, {"id": "fe8f28be-04c1-4cbe-99ba-4baffe70e4b7", "action": "audit.read", "target_type": "request", "target_id": null, "target_version": null, "result": "denied", "actor": "L1 Learner", "correlation_id": "ecd2f514-d62e-4217-88c1-6d0498974ca8", "details": {}, "created_at": "2026-12-25T11:13:23.469717+00:00"}, {"id": "2e8f2cf7-0f0f-4fe4-a5ab-83803daa32f8", "action": "admin.mem …
+[PASS] refused learner attempts are audited

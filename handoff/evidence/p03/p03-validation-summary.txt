@@ -1,0 +1,15 @@
+P03 validation summary · run 197569
+utc 2026-12-25T11:17:57.403526+00:00
+commit 6f6f06bd419feacd81416fb97804dd7e4b9c182e
+api http://127.0.0.1:8000
+scenario S2-P03 / seed v1 (fresh load; includes S1 and S2)
+
+PRE: PASS (4/4)
+P03-F01: PASS (15/15)
+P03-H01: PASS (4/4)
+P03-I01: PASS (17/17)
+P03-U01 (API side): PASS (8/8)
+P03-S01: PASS (20/20)
+P03-F02: PASS (17/17)
+
+TOTAL: 85/85 assertions passed

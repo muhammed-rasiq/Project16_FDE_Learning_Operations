@@ -1,0 +1,13 @@
+﻿P03-U01 Browser Notes
+
+Chrome version: 159.0.8154.113
+Desktop width: ~1876px
+Narrow width (device): 393x852 (iPhone 16)
+Validation environment: fresh load (down -v, up --build) at commit 6f6f06b; S2-P03 fixture loaded
+
+Steps 1-17 done: YES
+Keyboard: "Discuss now" reached with Tab and activated with Enter, focus visible (step 4): YES
+No sideways scrolling at narrow width (steps 6, 9, 10): YES
+Recap and addenda clearly separate; original recap readable after correction (steps 10, 12): YES
+No attendance indicators, rankings or scores anywhere: YES
+Anything confusing or worth improving (UX ideas go to the gap register): none observed
