@@ -2,11 +2,14 @@ import Link from "next/link";
 import { addCircleMember } from "../../actions";
 import { api, requireSession } from "../../lib/api";
 import { Denied, Feedback, label, newKey } from "../../lib/ui";
+import { act } from "../../sessions/actions";
+import { WEEKDAYS, cadenceText } from "../../sessions/shared";
 
 export const dynamic = "force-dynamic";
 
 type Roster = {
-  circle: { id: string; key: string; name: string; timezone: string; my_access: string };
+  circle: { id: string; key: string; name: string; timezone: string; my_access: string; cadence_version: number;
+            cadence: { frequency: string; weekday: number; local_time: string } };
   items: { display_name: string; role: string; joined_at: string; membership_id?: string }[];
   leads: { role: string; display_name: string; since: string }[];
 };
@@ -31,6 +34,34 @@ export default async function CirclePage({ params, searchParams }: {
     <h1>{circle.name}</h1>
     <p className="intro"><code>{circle.key}</code> · {circle.timezone} · my access: {label(circle.my_access)}</p>
     <Feedback search={search} />
+    <section aria-labelledby="cadence-heading" id="cadence">
+      <h2 id="cadence-heading">Meeting cadence</h2>
+      <p>{cadenceText(circle.cadence, circle.timezone)} · version {circle.cadence_version}</p>
+      {circle.my_access === "manage" || circle.my_access === "facilitator" ? <details>
+        <summary>Change the cadence</summary>
+        <form action={act} className="stack narrow">
+          <input type="hidden" name="op" value="cadence" />
+          <input type="hidden" name="idempotency_key" value={newKey()} />
+          <input type="hidden" name="circle_id" value={circle.id} />
+          <input type="hidden" name="expected_cadence_version" value={circle.cadence_version} />
+          <input type="hidden" name="return_to" value={`/circles/${circle.id}#cadence`} />
+          <label htmlFor="frequency">How often</label>
+          <select id="frequency" name="frequency" defaultValue={circle.cadence.frequency}>
+            <option value="weekly">Weekly</option><option value="fortnightly">Every other week</option>
+            <option value="monthly">Monthly (first matching weekday)</option></select>
+          <label htmlFor="weekday">Day</label>
+          <select id="weekday" name="weekday" defaultValue={String(circle.cadence.weekday)}>
+            {WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</select>
+          <label htmlFor="local_time">Time ({circle.timezone})</label>
+          <input id="local_time" name="local_time" type="time" required defaultValue={circle.cadence.local_time} />
+          <p className="hint">Sessions already planned keep their time and the cadence version they were planned with.
+            Only new sessions use the change.</p>
+          <button type="submit">Save the cadence</button>
+        </form>
+      </details> : null}
+      {circle.my_access !== "manage" ? <p><Link href={`/sessions?circle=${circle.id}`}>Sessions of this circle</Link></p>
+        : null}
+    </section>
     <section aria-labelledby="leads">
       <h2 id="leads">Facilitators and mentors</h2>
       {leads.length ? <ul>{leads.map(l => <li key={`${l.role}-${l.display_name}`}>{label(l.role)} · {l.display_name}</li>)}</ul>

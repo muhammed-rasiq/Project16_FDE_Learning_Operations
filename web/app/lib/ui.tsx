@@ -25,6 +25,16 @@ const MESSAGES: Record<string, string> = {
   REVISION_CONFLICT: "This update was changed somewhere else (perhaps in another tab) after you opened it.",
   CHECKIN_WITHDRAWN: "This update has been withdrawn and can no longer be changed.",
   ALREADY_SUBMITTED: "A shared update cannot go back to being a draft.",
+  SESSION_EXISTS: "A session is already planned for that time in this circle.",
+  NO_CANDIDATE_TIME: "No free time could be found from the circle's cadence. Choose a specific time instead.",
+  CIRCLE_TIMEZONE_UNSUPPORTED: "The circle's time zone is not recognised, so no time can be worked out.",
+  RECAP_REQUIRED: "Write the recap before publishing.",
+  SESSION_LOCKED: "This session can no longer be changed in that way.",
+  ALREADY_ON_AGENDA: "That is already on the agenda.",
+  AGENDA_FULL: "The agenda is full (100 items).",
+  FOLLOWUP_NOT_OPEN: "Only open follow-ups can be carried forward.",
+  RECAP_CONFLICT: "The recap was corrected by someone else first.",
+  BRIEF_NOT_PUBLISHED: "The recap has not been published yet.",
 };
 
 const NOTICES: Record<string, string> = {
@@ -40,6 +50,20 @@ const NOTICES: Record<string, string> = {
   draft_saved: "Draft saved. Only you can see it until you share it.",
   updated: "Update saved. The earlier version stays in its history.",
   withdrawn: "Update withdrawn. It is hidden from everyone else.",
+  session_planned: "Session planned.",
+  session_open: "The session has started.",
+  session_close: "The session has ended. Notes and follow-ups stay editable until the recap is published.",
+  session_cancel: "Session cancelled. It stays in the history with its reason.",
+  session_published: "Published. Everyone in the circle can now catch up here.",
+  agenda_added: "Added to the agenda.",
+  agenda_moved: "Agenda order saved.",
+  item_saved: "Saved.",
+  followup_added: "Follow-up added.",
+  followup_updated: "Follow-up updated.",
+  recap_saved: "Recap saved. Review the preview, then publish.",
+  recap_corrected: "Correction saved. The earlier version stays readable with your reason.",
+  addendum_added: "Added to the brief. The recap itself is unchanged.",
+  cadence_saved: "Cadence saved. Sessions already planned keep their time.",
 };
 
 export function messageFor(code: string): string {

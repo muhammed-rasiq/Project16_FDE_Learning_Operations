@@ -85,6 +85,51 @@ fieldset.choice legend { font-weight: 600; padding: 0; margin-bottom: .25rem; }
 .filters label { font-weight: 600; }
 button.danger { color: #9b1c1c; border-color: #9b1c1c; }
 button:disabled { opacity: .6; cursor: progress; }
+/* P03 sessions, agenda and catch-up brief */
+.stack { grid-template-columns: minmax(0, 1fr); }
+.stack select, .stack textarea, .stack input:not([type="checkbox"]):not([type="radio"]):not(.short) { width: 100%; min-width: 0; }
+.inline select { max-width: 100%; min-width: 0; }
+main.wide { max-width: 80rem; }
+a.button { display: inline-block; padding: .5rem .9rem; border-radius: .45rem; border: 1px solid var(--nav);
+  background: var(--nav); color: white; text-decoration: none; }
+a.button.secondary { background: white; color: var(--nav); }
+input.short { width: 6rem; }
+fieldset.choice.column { flex-direction: column; }
+.console { display: grid; gap: 0 1.25rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 64rem) { .console { grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr); } }
+.console aside section:first-child { margin-top: 1.25rem; }
+.agenda { list-style: none; padding: 0; display: grid; gap: .75rem; }
+.agenda li + li { margin-top: 0; }
+.card.item { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); gap: .5rem; }
+.item-number { margin: .2rem 0 0; font-weight: 700; font-size: 1.15rem; color: #475569; }
+.card.item.status-discussing { border: 2px solid #f0a500; background: #fffaf0; }
+.card.item.status-parked { background: #f6f7f9; }
+.card.item.status-discussed { background: #f4faf5; }
+.item-controls .inline { margin-top: .4rem; }
+.item-controls details { margin-top: .5rem; }
+.badge.origin-async { background: #e8eefc; }
+.badge.origin-live { background: #f2e8fc; }
+.badge.origin-carried, .badge.early { background: #fff4df; }
+.badge.milestone { background: #e6f4ea; font-weight: 600; }
+.badge.status-discussing { background: #f0a500; color: #14233a; }
+.badge.status-parked { background: #e5e7eb; }
+.badge.state-open { background: #fff4df; }
+.badge.state-closed { background: #e8eefc; }
+.badge.state-published, .badge.fu-done { background: #e6f4ea; }
+.badge.state-cancelled, .badge.fu-dropped { background: #fde8e8; }
+.badge.fu-open { background: #fff4df; }
+.now { border: 2px solid #f0a500; }
+.now p { margin: .3rem 0; }
+.controls form { display: inline; }
+.inline form { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.decision { border-left: 3px solid #3c8a54; padding: .2rem .75rem; margin: .5rem 0; background: #f4faf5; }
+.decision .label { font-weight: 600; margin: 0; }
+.followup-fields { border: 1px solid var(--line); border-radius: .5rem; padding: .5rem .75rem; display: grid; gap: .4rem; }
+.followup-fields legend { font-weight: 600; }
+.cards.compact .card { padding: .5rem .75rem; }
+.attendance { background: #edf3f8; border-color: #8aa0b6; }
+.addenda { border-style: dashed; }
+.recap .detail { font-size: 1.02rem; }
 
 @media (max-width: 30rem) {
   section { padding: .9rem; }

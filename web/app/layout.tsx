@@ -21,6 +21,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
             <li><Link href="/workspace">My workspace</Link></li>
             <li><Link href="/learning">Learning Circle</Link></li>
             <li><Link href="/learning/mine">My updates</Link></li>
+            <li><Link href="/sessions">Sessions</Link></li>
             <li><Link href="/circles">Circles</Link></li>
             <li><Link href="/projects">Projects</Link></li>
             {can(session, "members.manage") ? <li><Link href="/admin/members">Members</Link></li> : null}
