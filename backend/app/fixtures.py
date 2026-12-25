@@ -2,6 +2,7 @@
 
     python -m app.fixtures --scenario S1 --seed-version v1
     python -m app.fixtures --scenario S2 --seed-version v1     (loads S1 first)
+    python -m app.fixtures --scenario S2-P03 --seed-version v1 (loads S2 first; P03 validation world)
 
 S1 · dual scope (Set 02, 03_SYNTHETIC_SCENARIOS_AND_FIXTURES):
   Org Alpha and Org Beta both hold external project key OPS-1.
@@ -17,6 +18,15 @@ S2 · hybrid day, P02 part (check-ins only; sessions and briefs belong to P03), 
   C2: L2 shares asynchronously about BuildTwo (confidential link); L4 shares a BuildTwo experience;
       L3 holds a draft; L2 withdrew a general update.
   Unequal grants mean each viewer's pulse differs, which P02-S01 and P02-H02 check.
+
+S2-P03 · hybrid day, P03 part (loads S2 first; sessions themselves are created through the API by the
+validation run, so the run exercises planning, agenda, recap and brief end to end):
+  F1 may now view BuildOne (so the facilitator can add L4's BuildOne achievement to the agenda).
+  F2 is a second facilitator of C1 with no project grants (CQ-P01-001: more than one facilitator; a
+      facilitator with fewer grants sees fewer agenda items).
+  M1 also mentors C1, with no project grants (a reader whose brief must be redacted).
+  C3 "Circle London" uses Europe/London (daylight-saving checks, P03-F02); L1 and L4 are members and F1
+      facilitates it. Its cadence is a neutral weekly sample, like the CQ-003 fallback.
 
 The command only inserts what is missing (natural keys), so it is safe to run repeatedly and never
 overwrites changes made through the API. Everyone signs in through the synthetic dev adapter.
@@ -223,16 +233,63 @@ def load_s2(connection) -> dict:
     return created
 
 
+P03_PEOPLE = {"f2": "F2 Facilitator"}
+P03_CIRCLE = ("c3", "Circle London", "Europe/London", {"frequency": "weekly", "weekday": 3, "local_time": "09:00"})
+P03_MEMBERS = [("c3", "l1"), ("c3", "l4")]
+P03_GRANTS = [("OPS-1", "f1", "view")]
+P03_ROLES = [("facilitator", "c1", "f2"), ("mentor", "c1", "m1"), ("facilitator", "c3", "f1")]
+
+
+def load_s2_p03(connection) -> dict:
+    created = load_s2(connection)
+    alpha = connection.execute(text("SELECT id FROM organization WHERE key='alpha'")).scalar_one()
+
+    def add(kind, sql, **params):
+        created[kind] = created.get(kind, 0) + connection.execute(text(sql), params).rowcount
+
+    for subject, name in P03_PEOPLE.items():
+        add("principal", "INSERT INTO principal(issuer,subject,display_name) VALUES (:i,:s,:n) "
+                         "ON CONFLICT (issuer,subject) DO NOTHING", i=DEV_ISSUER, s=subject, n=name)
+    person = {s: connection.execute(text("SELECT id FROM principal WHERE issuer=:i AND subject=:s"),
+                                    {"i": DEV_ISSUER, "s": s}).scalar_one()
+              for s in ("f1", "f2", "m1", "l1", "l4")}
+    add("membership", "INSERT INTO membership(org_id,principal_id,status) VALUES (:o,:p,'active') "
+                      "ON CONFLICT (org_id,principal_id) DO NOTHING", o=alpha, p=person["f2"])
+    key, name, zone, cadence = P03_CIRCLE
+    add("circle", "INSERT INTO circle(org_id,key,name,timezone,cadence) VALUES (:o,:k,:n,:z,CAST(:c AS jsonb)) "
+                  "ON CONFLICT (org_id,key) DO NOTHING", o=alpha, k=key, n=name, z=zone, c=json.dumps(cadence))
+    circle = {k: connection.execute(text("SELECT id FROM circle WHERE org_id=:o AND key=:k"),
+                                    {"o": alpha, "k": k}).scalar_one() for k in ("c1", "c3")}
+    project = {k: connection.execute(text("SELECT id FROM project_ref WHERE org_id=:o AND source_kind='synthetic' "
+                                          "AND external_key=:k"), {"o": alpha, "k": k}).scalar_one()
+               for k in ("OPS-1",)}
+    for ckey, subject in P03_MEMBERS:
+        add("circle_member", "INSERT INTO circle_member(org_id,circle_id,principal_id) SELECT :o,:c,:p WHERE NOT "
+                             "EXISTS (SELECT 1 FROM circle_member WHERE circle_id=:c AND principal_id=:p)",
+            o=alpha, c=circle[ckey], p=person[subject])
+    for ext, subject, rights in P03_GRANTS:
+        add("project_grant", "INSERT INTO project_grant(org_id,project_ref_id,principal_id,rights) SELECT :o,:r,:p,:g "
+                             "WHERE NOT EXISTS (SELECT 1 FROM project_grant WHERE project_ref_id=:r AND principal_id=:p)",
+            o=alpha, r=project[ext], p=person[subject], g=rights)
+    for role, ckey, subject in P03_ROLES:
+        add("role_grant", "INSERT INTO role_grant(org_id,principal_id,role,scope_type,scope_id,circle_id) "
+                          "SELECT :o,:p,:r,'circle',:c,:c WHERE NOT EXISTS (SELECT 1 FROM role_grant "
+                          "WHERE org_id=:o AND principal_id=:p AND role=:r AND scope_id=:c)",
+            o=alpha, p=person[subject], r=role, c=circle[ckey])
+    return created
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Load a synthetic scenario (local-synthetic mode only).")
-    parser.add_argument("--scenario", required=True, choices=["S1", "S2"])
+    parser.add_argument("--scenario", required=True, choices=["S1", "S2", "S2-P03"])
     parser.add_argument("--seed-version", required=True, choices=["v1"])
     args = parser.parse_args(argv)
     if settings.mode != "local-synthetic":  # Settings already refuses other modes; kept explicit here.
         print("Fixtures are available only in local-synthetic mode", file=sys.stderr)
         return 2
     with engine.begin() as connection:
-        created = load_s2(connection) if args.scenario == "S2" else load_s1(connection)
+        loader = {"S1": load_s1, "S2": load_s2, "S2-P03": load_s2_p03}[args.scenario]
+        created = loader(connection)
     print(json.dumps({"event": "fixture_loaded", "scenario": args.scenario, "seed_version": args.seed_version,
                       "created": created, "created_total": sum(created.values())}))
     return 0
