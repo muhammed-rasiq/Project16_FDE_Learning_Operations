@@ -205,7 +205,8 @@ class Lifecycle(SessionWorld):
         self.assertEqual(self.move(s["id"], "cancel", 1, expect=422, reason="   ")["error"]["fields"], ["reason"])
         self.assertEqual(self.move(s["id"], "open", 1, expect=422, reason="x")["error"]["fields"], ["reason"])
         cancelled = self.move(s["id"], "cancel", 1, reason="Public holiday in the circle's city")
-        self.assertEqual((cancelled["state"], cancelled["cancel_reason"]), ("cancelled", "Public holiday in the circle's city"))
+        self.assertEqual((cancelled["state"], cancelled["cancel_reason"]),
+                         ("cancelled", "Public holiday in the circle's city"))
         self.assertEqual(self.move(s["id"], "open", 2, expect=409)["error"]["code"], "INVALID_TRANSITION")
         self.plan(local_start="2027-01-13T10:00")                           # slot free again
         details = str([tuple(r) for r in self.audit(uuid.UUID(s["id"]))])
@@ -254,7 +255,59 @@ class ReplaySafety(SessionWorld):
         s = self.plan()
         key = f"p03-open-{uuid.uuid4().hex}"
         body = {"action": "open", "expected_version": 1}
-        self.assertEqual(self.as_("fa").request("POST", f"/api/v1/sessions/{s['id']}/transitions", body, key=key)[0], 200)
+        path = f"/api/v1/sessions/{s['id']}/transitions"
+        self.assertEqual(self.as_("fa").request("POST", path, body, key=key)[0], 200)
         self.d.run("UPDATE role_grant SET valid_until = now() WHERE id = :g", g=self.fa_c)
-        status, data, _ = self.as_("fa").request("POST", f"/api/v1/sessions/{s['id']}/transitions", body, key=key)
+        status, data, _ = self.as_("fa").request("POST", path, body, key=key)
         self.assertEqual((status, data), (404, NOT_FOUND))
+
+
+class CadenceUpdates(SessionWorld):
+    """GAP-005: versioned cadence on the existing circle; history of existing sessions unchanged."""
+
+    def patch(self, who, version, expect, circle=None, **cadence):
+        body = {"expected_cadence_version": version, "frequency": "weekly", "weekday": 4,
+                "local_time": "16:00"} | cadence
+        status, data, _ = self.as_(who).request("PATCH", f"/api/v1/circles/{circle or self.c}/cadence", body)
+        self.assertEqual(status, expect, data)
+        return data
+
+    def test_update_keeps_existing_sessions_and_versions_new_ones(self):
+        before = self.plan()
+        updated = self.patch("fa", 1, 200)
+        self.assertEqual((updated["cadence_version"], updated["cadence"]),
+                         (2, {"frequency": "weekly", "weekday": 4, "local_time": "16:00"}))
+        status, listing, _ = self.as_("me").request("GET", f"/api/v1/sessions?circle_id={self.c}")
+        old = next(s for s in listing["items"] if s["id"] == before["id"])
+        self.assertEqual((old["starts_at"], old["cadence_version"]), (before["starts_at"], 1))   # history unchanged
+        after = self.plan()
+        self.assertEqual(after["cadence_version"], 2)
+        self.assertEqual((datetime.fromisoformat(after["local_start"]).weekday(), after["local_start"][11:]),
+                         (4, "16:00"))
+        self.assertEqual(self.patch("fa", 1, 409)["error"], {"code": "VERSION_CONFLICT", "current_version": 2})
+
+    def test_who_may_update_and_admin_gains_nothing_else(self):
+        s = self.plan()
+        self.assertEqual(self.patch("me", 1, 403), FORBIDDEN)
+        self.assertEqual(self.patch("mn", 1, 403), FORBIDDEN)
+        self.assertEqual(self.patch("ot", 1, 404), NOT_FOUND)
+        self.assertEqual(self.patch("bm", 1, 404), NOT_FOUND)
+        self.assertEqual(self.patch("ad", 1, 200)["cadence_version"], 2)        # scheduling policy
+        self.assertEqual(self.as_("ad").request("GET", f"/api/v1/sessions/{s['id']}/agenda")[0], 404)   # no content
+        self.assertEqual(self.as_("ad").request("GET", f"/api/v1/sessions?circle_id={self.c}")[0], 403)
+        self.patch("fa", 2, 422, weekday=7)
+        self.patch("fa", 2, 422, local_time="25:00")
+        self.patch("fa", 2, 422, frequency="daily")
+        with engine.connect() as connection:
+            audit = connection.execute(text("SELECT details FROM audit_event WHERE action = 'circle.cadence_update' "
+                                            "AND result = 'success' AND org_id = :o"), {"o": self.org}).all()
+        self.assertEqual([a.details for a in audit], [{"cadence_version": 2}])
+
+    def test_replay_after_role_revocation(self):
+        key = f"cadence-{uuid.uuid4().hex}"
+        body = {"expected_cadence_version": 1, "frequency": "weekly", "weekday": 4, "local_time": "16:00"}
+        self.assertEqual(self.as_("fa").request("PATCH", f"/api/v1/circles/{self.c}/cadence", body, key=key)[0], 200)
+        self.d.run("UPDATE role_grant SET valid_until = now() WHERE id = :g", g=self.fa_c)
+        status, data, _ = self.as_("fa").request("PATCH", f"/api/v1/circles/{self.c}/cadence", body, key=key)
+        self.assertIn(status, (403, 404))
+        self.assertNotIn("cadence", str(data))

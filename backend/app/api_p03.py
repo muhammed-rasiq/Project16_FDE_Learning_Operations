@@ -13,6 +13,7 @@ Routes
   POST /sessions/{id}/recaps                recap revision with frozen snapshot; corrections name their predecessor
   POST /sessions/{id}/addenda               late addition by a circle participant, kept apart from the recap
   GET  /sessions/{id}/brief                 catch-up brief (facilitators also get a preview before publishing)
+  PATCH /circles/{id}/cadence               versioned cadence update (GAP-005, approved bounded addition)
 
 Access
 - Facilitators of the circle (several may exist, CQ-P01-001) plan and move sessions.
@@ -987,3 +988,62 @@ def get_brief(session_id: str, session: SessionContext = Depends(require_session
     after = _decode_cursor(addenda_cursor)
     with engine.connect() as connection:
         return brief_view(connection, session, load_session(connection, session, session_id), after, addenda_limit)
+
+
+# ---- circle cadence (GAP-005, approved bounded addition) --------------------------------
+#
+# PATCH /circles/{id}/cadence updates the cadence of the EXISTING circle resource and increments its
+# cadence_version. Org administrators (organizational scheduling policy) and facilitators of that circle may
+# change it. Changing the cadence never alters existing sessions: each keeps its start time and the
+# cadence_version it was generated from. Admin access here grants nothing else (agenda, recap and
+# contributions stay participant-only).
+
+class CadenceUpdate(Strict):
+    expected_cadence_version: int = Field(gt=0)
+    frequency: Literal["weekly", "fortnightly", "monthly"]
+    weekday: int = Field(ge=0, le=6)
+    local_time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def _cadence_view(row):
+    return {"id": str(row.id), "name": row.name, "timezone": row.timezone, "cadence": row.cadence,
+            "cadence_version": row.cadence_version}
+
+
+def _authorize_cadence(connection, request, session, circle_id):
+    if scope.circle_access(connection, session.org_id, session.principal_id, circle_id) is None:
+        raise ApiError(404, "NOT_FOUND")
+    if not (scope.is_org_admin(connection, session.org_id, session.principal_id)
+            or is_facilitator(connection, session, circle_id)):
+        audit_denied(request, session, "circle.cadence_update")
+        raise ApiError(403, "FORBIDDEN")
+
+
+@router.patch("/circles/{circle_id}/cadence")
+def update_cadence(circle_id: str, body: CadenceUpdate, request: Request,
+                   session: SessionContext = Depends(require_session)):
+    cid = scope.parse_id(circle_id)
+    with engine.connect() as connection:
+        _authorize_cadence(connection, request, session, cid)
+
+    def handler(connection):
+        _authorize_cadence(connection, request, session, cid)
+        row = connection.execute(text("SELECT * FROM circle WHERE org_id = :o AND id = :c FOR UPDATE"),
+                                 {"o": session.org_id, "c": cid}).first()
+        if body.expected_cadence_version != row.cadence_version:
+            raise ApiError(409, "VERSION_CONFLICT", current_version=row.cadence_version)
+        cadence = {"frequency": body.frequency, "weekday": body.weekday, "local_time": body.local_time}
+        row = connection.execute(text("""
+            UPDATE circle SET cadence = CAST(:c AS jsonb), cadence_version = cadence_version + 1
+            WHERE id = :i RETURNING *
+        """), {"c": json.dumps(cadence), "i": cid}).first()
+        audit(connection, request, session, "circle.cadence_update", "circle", cid, row.cadence_version,
+              details={"cadence_version": row.cadence_version})
+        return 200, _cadence_view(row)
+
+    def rebuild(connection, stored):
+        return _cadence_view(connection.execute(text("SELECT * FROM circle WHERE org_id = :o AND id = :c"),
+                                                {"o": session.org_id, "c": cid}).first())
+
+    return run_command(request, session, body.model_dump(mode="json") | {"circle": str(cid)}, handler,
+                       replay=rebuild)
