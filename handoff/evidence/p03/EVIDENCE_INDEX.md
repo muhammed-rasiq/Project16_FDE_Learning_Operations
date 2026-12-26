@@ -27,3 +27,22 @@ Additive routes (declared): PATCH /api/v1/sessions/{id}/agenda/{item} (item stat
 Not exercised in P03: worker-side revocation (no P03 worker jobs; GAP-008 NOT EXERCISED). Notifications for published briefs are not in scope (GAP-017). Optional automation scripts/p03_browser_journeys.py was run during development only and was not used for this evidence.
 Registers: docs/gap-analysis/GAP_REGISTER.csv (GAP-005 resolved; P03 updates to GAP-007, GAP-011, GAP-013; new GAP-015..018) | docs/Customer_Validation_Queue/P03_Business_Questions.md (no new CQ IDs) | docs/Customer_Validation_Queue/00_Consolidated_Customer_Agenda.md (P03 note)
 Transcripts never contain session cookies or CSRF tokens; URL user-info is masked as <user-info>. All data is synthetic (CQ-001, CQ-005, CQ-009).
+
+## Review correction (P03 completion review 2026-12-26, findings A and B) · tag p03-review2
+
+Corrected tested commit: 68c3538019869517241eb666613f339cc74f09c6 | Base: evidence commit 5affab0 (tag p03-review1) | Accepted evidence above is unchanged; correction evidence is in review-correction/.
+
+Reproduction: before the correction (6f6f06b) a circle participant received a facilitators-only original recap and its restricted correction reason (finding A), and a follow-up owner kept seeing, and could still change, a commitment raised from a BuildOne item after the grant was revoked, in the open commitments, the brief's follow-ups and the agenda's follow-ups (finding B, wider than reported). The new tests and validation sections fail on 6f6f06b (6 of 7 tests; 11 C01/C02 assertions, every other section passing) and pass on 68c3538.
+
+| Check | Result | Files |
+|---|---|---|
+| Unit/integration tests (150, incl. 7 new in test_p03_review_corrections.py) | PASS | review-correction/p03-c-unittest.txt |
+| P00 smoke | PASS | review-correction/p03-c-smoke.txt |
+| P02 authorization regression on fresh S2 (87/87, incl. C01 replay) | PASS | review-correction/p02-regression/ |
+| P03 validation on fresh S2-P03 (103/103) | PASS | review-correction/p03-validation-summary.txt |
+| P03-C01 historical recap visibility (finding A) | PASS (9/9) | review-correction/p03-c01-historical-recap-visibility.txt |
+| P03-C02 personal commitments follow readership (finding B) | PASS (9/9) | review-correction/p03-c02-personal-commitments-readership.txt |
+| P03-S01 and P03-I01 regression | PASS (20/20, 17/17) | review-correction/p03-s01-publication-and-recap-access.txt, review-correction/p03-i01-snapshot-addendum-carry-forward.txt |
+| Other P03 checks rerun unchanged (F01, H01, U01 API, F02) | PASS | review-correction/ |
+
+Not repeated: P01 regression and the U01 browser walkthrough (no screen or P01 code changed; the unit suite covers P01). Registers: GAP-019 (finding A) and GAP-020 (finding B) recorded separately; reviewer dispositions recorded for GAP-005, GAP-014 to GAP-018.

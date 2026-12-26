@@ -1,0 +1,59 @@
+F02 · Correct time-zone handling, daylight-saving behaviour and safe cancellation
+run 904b77 · 2026-12-26T13:27:36.853144+00:00
+
+# Europe/London: clocks go forward on 2027-03-28 (01:00 GMT -> 02:00 BST) and back on 2027-10-31.
+F1: POST /api/v1/sessions  body={"circle_id": "f3faf593-8be8-45a5-b16a-443f08c2f74b", "mode": "live", "local_start": "2027-03-21T10:00"}
+   -> 201 {"id": "30852388-126e-4e3c-b4b0-566b78c11c92", "circle": {"id": "f3faf593-8be8-45a5-b16a-443f08c2f74b", "name": "Circle London"}, "mode": "live", "state": "planned", "version": 1, "starts_at": "2027-03-21T10:00:00+00:00", "timezone": "Europe/London", "local_start": "2027-03-21T10:00", "utc_offset": "+00:00", "zone_abbreviation": "GMT", "duration_minutes": 60, "cadence_version": 1, "cancel_reason": null, "opened_at": null, "closed_at": null, "published_at": null, "cancelled_at": null, "can_facilitate": true}
+[PASS] 2027-03-21 10:00 London = 10:00 UTC (GMT, +00:00)
+F1: POST /api/v1/sessions  body={"circle_id": "f3faf593-8be8-45a5-b16a-443f08c2f74b", "mode": "live", "local_start": "2027-03-28T10:00"}
+   -> 201 {"id": "f45bcd45-fca7-4d43-8a48-1003ce470e8a", "circle": {"id": "f3faf593-8be8-45a5-b16a-443f08c2f74b", "name": "Circle London"}, "mode": "live", "state": "planned", "version": 1, "starts_at": "2027-03-28T09:00:00+00:00", "timezone": "Europe/London", "local_start": "2027-03-28T10:00", "utc_offset": "+01:00", "zone_abbreviation": "BST", "duration_minutes": 60, "cadence_version": 1, "cancel_reason": null, "opened_at": null, "closed_at": null, "published_at": null, "cancelled_at": null, "can_facilitate": true}
+[PASS] 2027-03-28 10:00 London = 09:00 UTC (BST, +01:00) across the change
+F1: POST /api/v1/sessions  body={"circle_id": "f3faf593-8be8-45a5-b16a-443f08c2f74b", "mode": "live", "local_start": "2027-03-28T01:30"}
+   -> 422 {"error": {"code": "INVALID_REQUEST", "fields": ["local_start"]}}
+[PASS] 2027-03-28 01:30 does not exist in London: refused (422), never silently moved
+F1: POST /api/v1/sessions  body={"circle_id": "f3faf593-8be8-45a5-b16a-443f08c2f74b", "mode": "live", "local_start": "2027-10-31T01:30"}
+   -> 201 {"id": "c97de849-5878-41f4-866d-f586f6bcbea7", "circle": {"id": "f3faf593-8be8-45a5-b16a-443f08c2f74b", "name": "Circle London"}, "mode": "live", "state": "planned", "version": 1, "starts_at": "2027-10-31T00:30:00+00:00", "timezone": "Europe/London", "local_start": "2027-10-31T01:30", "utc_offset": "+01:00", "zone_abbreviation": "BST", "duration_minutes": 60, "cadence_version": 1, "cancel_reason": null, "opened_at": null, "closed_at": null, "published_at": null, "cancelled_at": null, "can_facilitate": true}
+[PASS] 2027-10-31 01:30 happens twice: the first (BST) is used, 00:30 UTC
+F1: POST /api/v1/sessions  body={"circle_id": "f3faf593-8be8-45a5-b16a-443f08c2f74b", "mode": "live", "local_start": "2027-03-28T10:00"}
+   -> 409 {"error": {"code": "SESSION_EXISTS", "session_id": "f45bcd45-fca7-4d43-8a48-1003ce470e8a"}}
+[PASS] a second session at the same time is refused (409 SESSION_EXISTS, points to the existing one)
+F1: POST /api/v1/sessions  body={"circle_id": "f3faf593-8be8-45a5-b16a-443f08c2f74b", "mode": "live", "local_start": "2026-12-25T10:00"}
+   -> 422 {"error": {"code": "INVALID_REQUEST", "fields": ["local_start"]}}
+[PASS] a time in the past is refused (422)
+F1: POST /api/v1/sessions  body={"circle_id": "f3faf593-8be8-45a5-b16a-443f08c2f74b", "mode": "hybrid"}
+   -> 201 {"id": "c94f1886-2e93-49bd-bce0-b4ca63ec91c0", "circle": {"id": "f3faf593-8be8-45a5-b16a-443f08c2f74b", "name": "Circle London"}, "mode": "hybrid", "state": "planned", "version": 1, "starts_at": "2026-12-31T09:00:00+00:00", "timezone": "Europe/London", "local_start": "2026-12-31T09:00", "utc_offset": "+00:00", "zone_abbreviation": "GMT", "duration_minutes": 60, "cadence_version": 1, "cancel_reason": null, "opened_at": null, "closed_at": null, "published_at": null, "cancelled_at": null, "can_facilitate": true}
+[PASS] cadence plan in London: Thursday 09:00 local, offset consistent with UTC, cadence version 1
+[PASS] Asia/Kolkata sessions stay at +05:30 IST (no daylight saving)
+# Cancellation keeps history and frees the slot.
+F1: POST /api/v1/sessions/30852388-126e-4e3c-b4b0-566b78c11c92/transitions  body={"action": "cancel", "expected_version": 1}
+   -> 422 {"error": {"code": "INVALID_REQUEST", "fields": ["reason"]}}
+[PASS] cancel without a reason is refused (422 reason)
+F1: POST /api/v1/sessions/30852388-126e-4e3c-b4b0-566b78c11c92/transitions  body={"action": "cancel", "expected_version": 1, "reason": "Bank holiday for most of the circle"}
+   -> 200 {"id": "30852388-126e-4e3c-b4b0-566b78c11c92", "circle": {"id": "f3faf593-8be8-45a5-b16a-443f08c2f74b", "name": "Circle London"}, "mode": "live", "state": "cancelled", "version": 2, "starts_at": "2027-03-21T10:00:00+00:00", "timezone": "Europe/London", "local_start": "2027-03-21T10:00", "utc_offset": "+00:00", "zone_abbreviation": "GMT", "duration_minutes": 60, "cadence_version": 1, "cancel_reason": "Bank holiday for most of the circle", "opened_at": null, "closed_at": null, "published_at": null, "cancelled_at": "2026-12-26T13:27:37.132469+00:00", "can_facilitate": true}
+[PASS] cancelled with its reason and time
+F1: POST /api/v1/sessions/30852388-126e-4e3c-b4b0-566b78c11c92/transitions  body={"action": "open", "expected_version": 2}
+   -> 409 {"error": {"code": "INVALID_TRANSITION", "state": "cancelled"}}
+[PASS] a cancelled session cannot be opened (409 INVALID_TRANSITION)
+F1: POST /api/v1/sessions  body={"circle_id": "f3faf593-8be8-45a5-b16a-443f08c2f74b", "mode": "live", "local_start": "2027-03-21T10:00"}
+   -> 201 {"id": "300b495a-a92a-4bb6-8a2a-1d9945164dc5", "circle": {"id": "f3faf593-8be8-45a5-b16a-443f08c2f74b", "name": "Circle London"}, "mode": "live", "state": "planned", "version": 1, "starts_at": "2027-03-21T10:00:00+00:00", "timezone": "Europe/London", "local_start": "2027-03-21T10:00", "utc_offset": "+00:00", "zone_abbreviation": "GMT", "duration_minutes": 60, "cadence_version": 1, "cancel_reason": null, "opened_at": null, "closed_at": null, "published_at": null, "cancelled_at": null, "can_facilitate": true}
+L4: GET /api/v1/sessions?circle_id=f3faf593-8be8-45a5-b16a-443f08c2f74b
+   -> 200 {"items": [{"id": "c97de849-5878-41f4-866d-f586f6bcbea7", "circle": {"id": "f3faf593-8be8-45a5-b16a-443f08c2f74b", "name": "Circle London"}, "mode": "live", "state": "planned", "version": 1, "starts_at": "2027-10-31T00:30:00+00:00", "timezone": "Europe/London", "local_start": "2027-10-31T01:30", "utc_offset": "+01:00", "zone_abbreviation": "BST", "duration_minutes": 60, "cadence_version": 1, "cancel_reason": null, "opened_at": null, "closed_at": null, "published_at": null, "cancelled_at": null, "can_facilitate": false}, {"id": "f45bcd45-fca7-4d43-8a48-1003ce470e8a", "circle": {"id": "f3faf593-8be8-45a5-b16a-443f08c2f74b", "name": "Circle London"}, "mode": "live", "state": "planned", "version": 1, "starts_at": "2027-03-28T09:00:00+00:00", "timezone": "Europe/London", "local_start": "2027-03-28T10:00", "utc_offset": "+01:00", "zone_abbreviation": "BST", "duration_minutes": 60, "cadence_ver …
+[PASS] the same time can be planned again; both sessions are listed, the cancelled one with its reason
+F1: POST /api/v1/sessions/9dd5a4a0-985e-45b7-963d-8124adedc176/transitions  body={"action": "cancel", "expected_version": 11, "reason": "too late"}
+   -> 409 {"error": {"code": "INVALID_TRANSITION", "state": "published"}}
+[PASS] a published session cannot be cancelled (409 INVALID_TRANSITION)
+[PASS] cancellation audited (from planned to cancelled) without the reason text
+# GAP-005: versioned cadence update does not alter existing sessions.
+F1: PATCH /api/v1/circles/f3faf593-8be8-45a5-b16a-443f08c2f74b/cadence  body={"expected_cadence_version": 1, "frequency": "weekly", "weekday": 4, "local_time": "18:00"}
+   -> 200 {"id": "f3faf593-8be8-45a5-b16a-443f08c2f74b", "name": "Circle London", "timezone": "Europe/London", "cadence": {"weekday": 4, "frequency": "weekly", "local_time": "18:00"}, "cadence_version": 2}
+[PASS] cadence updated to version 2; existing sessions keep their time and cadence version 1
+F1: POST /api/v1/sessions  body={"circle_id": "f3faf593-8be8-45a5-b16a-443f08c2f74b", "mode": "hybrid"}
+   -> 201 {"id": "14fa75e6-9a95-43a0-bd6f-ef5b75a917d6", "circle": {"id": "f3faf593-8be8-45a5-b16a-443f08c2f74b", "name": "Circle London"}, "mode": "hybrid", "state": "planned", "version": 1, "starts_at": "2027-01-01T18:00:00+00:00", "timezone": "Europe/London", "local_start": "2027-01-01T18:00", "utc_offset": "+00:00", "zone_abbreviation": "GMT", "duration_minutes": 60, "cadence_version": 2, "cancel_reason": null, "opened_at": null, "closed_at": null, "published_at": null, "cancelled_at": null, "can_facilitate": true}
+[PASS] a new cadence session uses version 2: Friday 18:00 local
+L4: PATCH /api/v1/circles/f3faf593-8be8-45a5-b16a-443f08c2f74b/cadence  body={"expected_cadence_version": 2, "frequency": "weekly", "weekday": 1, "local_time": "08:00"}
+   -> 403 {"error": {"code": "FORBIDDEN"}}
+A1: PATCH /api/v1/circles/f3faf593-8be8-45a5-b16a-443f08c2f74b/cadence  body={"expected_cadence_version": 2, "frequency": "weekly", "weekday": 4, "local_time": "18:30"}
+   -> 200 {"id": "f3faf593-8be8-45a5-b16a-443f08c2f74b", "name": "Circle London", "timezone": "Europe/London", "cadence": {"weekday": 4, "frequency": "weekly", "local_time": "18:30"}, "cadence_version": 3}
+A1: GET /api/v1/sessions/14fa75e6-9a95-43a0-bd6f-ef5b75a917d6/agenda
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+[PASS] a member cannot change the cadence (403); the admin may (scheduling policy only)

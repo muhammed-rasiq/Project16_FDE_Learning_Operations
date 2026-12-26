@@ -1,0 +1,59 @@
+S01 · Pulse across circles with unequal project grants
+run ebc603 · 2026-12-26T13:26:22.050932+00:00
+
+# Grants: L1 C1+BuildOne view; L2 C2+BuildTwo contribute; L3 C1+C2+BuildOne view; L4 C1+C2+both contribute; F1 facilitates C1, M1 mentors C2, no project grants; A1 admin only.
+L1: GET /api/v1/pulse?circle_id=abc358c5-815f-4fe9-a75e-ebbcb67579b5
+   -> 200 {"circle": {"id": "abc358c5-815f-4fe9-a75e-ebbcb67579b5", "name": "Circle One", "timezone": "Asia/Kolkata"}, "window": {"from": "2026-12-20", "to": "2026-12-26", "today": "2026-12-26", "stale": false}, "coverage": {"visible_contributions": 2, "general": 1, "projects": [{"id": "39a442df-e009-43e0-9b8c-aee033cca52a", "external_key": "OPS-1", "title": "BuildOne", "visible_contributions": 1}], "note": "Includes only contributions you are allowed to see. Coverage reflects what was shared, not who attended; not sharing is never scored."}, "items": [{"id": "5368597e-7886-48f0-b31d-085271dc2a7f", "author": {"display_name": "L4 Learner", "is_you": false}, "project": {"id": "39a442df-e009-43e0-9b8c-aee033cca52a", "external_key": "OPS-1", "title": "BuildOne"}, "window_key": "2026-12-26", "intent": "achievement", "summary": "Early achievement: BuildOne release checklist is automated.", "has_detail": …
+[PASS] L1 C1: 2 visible, projects ['OPS-1']
+[PASS] L1 C1: no BuildTwo title, key or link in response
+L3: GET /api/v1/pulse?circle_id=abc358c5-815f-4fe9-a75e-ebbcb67579b5
+   -> 200 {"circle": {"id": "abc358c5-815f-4fe9-a75e-ebbcb67579b5", "name": "Circle One", "timezone": "Asia/Kolkata"}, "window": {"from": "2026-12-20", "to": "2026-12-26", "today": "2026-12-26", "stale": false}, "coverage": {"visible_contributions": 2, "general": 1, "projects": [{"id": "39a442df-e009-43e0-9b8c-aee033cca52a", "external_key": "OPS-1", "title": "BuildOne", "visible_contributions": 1}], "note": "Includes only contributions you are allowed to see. Coverage reflects what was shared, not who attended; not sharing is never scored."}, "items": [{"id": "5368597e-7886-48f0-b31d-085271dc2a7f", "author": {"display_name": "L4 Learner", "is_you": false}, "project": {"id": "39a442df-e009-43e0-9b8c-aee033cca52a", "external_key": "OPS-1", "title": "BuildOne"}, "window_key": "2026-12-26", "intent": "achievement", "summary": "Early achievement: BuildOne release checklist is automated.", "has_detail": …
+[PASS] L3 C1: 2 visible, projects ['OPS-1']
+[PASS] L3 C1: no BuildTwo title, key or link in response
+L4: GET /api/v1/pulse?circle_id=abc358c5-815f-4fe9-a75e-ebbcb67579b5
+   -> 200 {"circle": {"id": "abc358c5-815f-4fe9-a75e-ebbcb67579b5", "name": "Circle One", "timezone": "Asia/Kolkata"}, "window": {"from": "2026-12-20", "to": "2026-12-26", "today": "2026-12-26", "stale": false}, "coverage": {"visible_contributions": 2, "general": 1, "projects": [{"id": "39a442df-e009-43e0-9b8c-aee033cca52a", "external_key": "OPS-1", "title": "BuildOne", "visible_contributions": 1}], "note": "Includes only contributions you are allowed to see. Coverage reflects what was shared, not who attended; not sharing is never scored."}, "items": [{"id": "5368597e-7886-48f0-b31d-085271dc2a7f", "author": {"display_name": "L4 Learner", "is_you": true}, "project": {"id": "39a442df-e009-43e0-9b8c-aee033cca52a", "external_key": "OPS-1", "title": "BuildOne"}, "window_key": "2026-12-26", "intent": "achievement", "summary": "Early achievement: BuildOne release checklist is automated.", "has_detail":  …
+[PASS] L4 C1: 2 visible, projects ['OPS-1']
+[PASS] L4 C1: no BuildTwo title, key or link in response
+F1: GET /api/v1/pulse?circle_id=abc358c5-815f-4fe9-a75e-ebbcb67579b5
+   -> 200 {"circle": {"id": "abc358c5-815f-4fe9-a75e-ebbcb67579b5", "name": "Circle One", "timezone": "Asia/Kolkata"}, "window": {"from": "2026-12-20", "to": "2026-12-26", "today": "2026-12-26", "stale": false}, "coverage": {"visible_contributions": 1, "general": 1, "projects": [], "note": "Includes only contributions you are allowed to see. Coverage reflects what was shared, not who attended; not sharing is never scored."}, "items": [{"id": "04a65be1-a7c8-4439-8a98-bb79a01d681e", "author": {"display_name": "L1 Learner", "is_you": false}, "project": null, "window_key": "2026-12-26", "intent": "learning", "summary": "Summary first: the fixture loader now reuses one connection, setup time halved.", "has_detail": false, "corrected": false, "late": false, "updated_at": "2026-12-26T13:26:20.587858+00:00", "evidence_links": []}], "next_cursor": null}
+[PASS] F1 C1: 1 visible, projects none
+[PASS] F1 C1: no BuildTwo title, key or link in response
+[PASS] F1 C1: no BuildOne title, key or link in response
+L2: GET /api/v1/pulse?circle_id=ec3cde5e-0133-420d-bf5d-6459349ffce8
+   -> 200 {"circle": {"id": "ec3cde5e-0133-420d-bf5d-6459349ffce8", "name": "Circle Two", "timezone": "Asia/Kolkata"}, "window": {"from": "2026-12-20", "to": "2026-12-26", "today": "2026-12-26", "stale": false}, "coverage": {"visible_contributions": 2, "general": 0, "projects": [{"id": "d18147e4-b6a7-4ff2-a704-82d4e7dae762", "external_key": "OPS-2", "title": "BuildTwo", "visible_contributions": 2}], "note": "Includes only contributions you are allowed to see. Coverage reflects what was shared, not who attended; not sharing is never scored."}, "items": [{"id": "93435442-ceb3-4b63-b369-4ddd0614cf30", "author": {"display_name": "L4 Learner", "is_you": false}, "project": {"id": "d18147e4-b6a7-4ff2-a704-82d4e7dae762", "external_key": "OPS-2", "title": "BuildTwo"}, "window_key": "2026-12-26", "intent": "experience", "summary": "BuildTwo: the retry-policy experiment did not help; notes are in the pull re …
+[PASS] L2 C2: 2 visible, projects ['OPS-2']
+[PASS] L2 C2: no BuildOne title, key or link in response
+L4: GET /api/v1/pulse?circle_id=ec3cde5e-0133-420d-bf5d-6459349ffce8
+   -> 200 {"circle": {"id": "ec3cde5e-0133-420d-bf5d-6459349ffce8", "name": "Circle Two", "timezone": "Asia/Kolkata"}, "window": {"from": "2026-12-20", "to": "2026-12-26", "today": "2026-12-26", "stale": false}, "coverage": {"visible_contributions": 2, "general": 0, "projects": [{"id": "d18147e4-b6a7-4ff2-a704-82d4e7dae762", "external_key": "OPS-2", "title": "BuildTwo", "visible_contributions": 2}], "note": "Includes only contributions you are allowed to see. Coverage reflects what was shared, not who attended; not sharing is never scored."}, "items": [{"id": "93435442-ceb3-4b63-b369-4ddd0614cf30", "author": {"display_name": "L4 Learner", "is_you": true}, "project": {"id": "d18147e4-b6a7-4ff2-a704-82d4e7dae762", "external_key": "OPS-2", "title": "BuildTwo"}, "window_key": "2026-12-26", "intent": "experience", "summary": "BuildTwo: the retry-policy experiment did not help; notes are in the pull req …
+[PASS] L4 C2: 2 visible, projects ['OPS-2']
+[PASS] L4 C2: no BuildOne title, key or link in response
+L3: GET /api/v1/pulse?circle_id=ec3cde5e-0133-420d-bf5d-6459349ffce8
+   -> 200 {"circle": {"id": "ec3cde5e-0133-420d-bf5d-6459349ffce8", "name": "Circle Two", "timezone": "Asia/Kolkata"}, "window": {"from": "2026-12-20", "to": "2026-12-26", "today": "2026-12-26", "stale": false}, "coverage": {"visible_contributions": 0, "general": 0, "projects": [], "note": "Includes only contributions you are allowed to see. Coverage reflects what was shared, not who attended; not sharing is never scored."}, "items": [], "next_cursor": null}
+[PASS] L3 C2: 0 visible, projects none
+[PASS] L3 C2: no BuildTwo title, key or link in response
+[PASS] L3 C2: no BuildOne title, key or link in response
+M1: GET /api/v1/pulse?circle_id=ec3cde5e-0133-420d-bf5d-6459349ffce8
+   -> 200 {"circle": {"id": "ec3cde5e-0133-420d-bf5d-6459349ffce8", "name": "Circle Two", "timezone": "Asia/Kolkata"}, "window": {"from": "2026-12-20", "to": "2026-12-26", "today": "2026-12-26", "stale": false}, "coverage": {"visible_contributions": 0, "general": 0, "projects": [], "note": "Includes only contributions you are allowed to see. Coverage reflects what was shared, not who attended; not sharing is never scored."}, "items": [], "next_cursor": null}
+[PASS] M1 C2: 0 visible, projects none
+[PASS] M1 C2: no BuildTwo title, key or link in response
+[PASS] M1 C2: no BuildOne title, key or link in response
+L3: GET /api/v1/check-ins/93435442-ceb3-4b63-b369-4ddd0614cf30/history
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+L3: GET /api/v1/check-ins/068207db-9bb2-4713-ae90-f16c1eac8f8e/history
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+[PASS] L3 opening L4's BuildTwo update directly: 404 identical to a missing id
+L1: GET /api/v1/check-ins/5368597e-7886-48f0-b31d-085271dc2a7f/history
+   -> 200 {"checkin": {"id": "5368597e-7886-48f0-b31d-085271dc2a7f", "circle": {"id": "abc358c5-815f-4fe9-a75e-ebbcb67579b5", "name": "Circle One", "timezone": "Asia/Kolkata"}, "project": {"id": "39a442df-e009-43e0-9b8c-aee033cca52a", "external_key": "OPS-1", "title": "BuildOne"}, "window_key": "2026-12-26", "author": {"display_name": "L4 Learner", "is_you": false}, "current": {"summary": "Early achievement: BuildOne release checklist is automated.", "detail": "What failed first: the tag step ran before the build. Moving it after the build fixed it.", "intent": "achievement", "submitted_at": "2026-12-26T13:26:20.601842+00:00", "late": false, "evidence_links": [{"url": "https://git.example.test/alpha/build-one/pull/7", "classification": "restricted"}]}}, "items": [{"summary": "Early achievement: BuildOne release checklist is automated.", "detail": null, "intent": "achievement", "submitted_at": "202 …
+[PASS] L1 (BuildOne view) reads L4's BuildOne update with its restricted link
+A1: GET /api/v1/pulse?circle_id=abc358c5-815f-4fe9-a75e-ebbcb67579b5
+   -> 403 {"error": {"code": "FORBIDDEN"}}
+[PASS] A1 (admin, no circle role): pulse 403
+BL1: GET /api/v1/pulse?circle_id=abc358c5-815f-4fe9-a75e-ebbcb67579b5
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+[PASS] BL1 (Org Beta) asking for Alpha C1 pulse: 404
+BL1: GET /api/v1/check-ins/5368597e-7886-48f0-b31d-085271dc2a7f/history
+   -> 404 {"error": {"code": "NOT_FOUND"}}
+[PASS] BL1 (Org Beta) opening an Alpha update: 404
+A1: GET /api/v1/audit?limit=100
+   -> 200 {"items": [{"id": "c2222dab-d872-4a7d-a4e5-f3d78329acac", "action": "pulse.read", "target_type": "request", "target_id": null, "target_version": null, "result": "denied", "actor": "A1 Admin", "correlation_id": "48915922-a907-46e7-a42b-783a3cc6a09c", "details": {}, "created_at": "2026-12-26T13:26:22.373503+00:00"}, {"id": "051eb8ae-06cd-44d5-8aa9-931e2ba9b87d", "action": "session.sign_in", "target_type": "principal", "target_id": "722c1475-105a-45de-8553-ca3bb2cdf32a", "target_version": null, "result": "success", "actor": "L4 Learner", "correlation_id": "7bc30376-fedd-44d9-abcc-b6bf3d65206b", "details": {}, "created_at": "2026-12-26T13:26:21.850268+00:00"}, {"id": "5732d931-99dd-4ae5-aa30-bdaf87339bbc", "action": "session.sign_in", "target_type": "principal", "target_id": "9f6d7263-374c-4bd8-abd9-ee1bef300a53", "target_version": null, "result": "success", "actor": "L3 Learner", "correlati …
+[PASS] A1's refused pulse read is audited as denied

@@ -1,0 +1,17 @@
+P02 validation summary · run ebc603
+utc 2026-12-26T13:26:24.832697+00:00
+commit 68c3538019869517241eb666613f339cc74f09c6
+api http://127.0.0.1:8000
+scenario S2 / seed v1 (fresh load; includes S1)
+
+PRE: PASS (2/2)
+P02-S01: PASS (25/25)
+P02-H02: PASS (13/13)
+P02-F01: PASS (4/4)
+P02-I01: PASS (5/5)
+P02-H01: PASS (7/7)
+P02-F02: PASS (8/8)
+P02-U01 (API side): PASS (7/7)
+P02-C01 (replay authorization correction): PASS (16/16)
+
+TOTAL: 87/87 assertions passed
