@@ -28,8 +28,11 @@ from smoke import EXPECTED_REVISION  # same directory; one place to update per m
 USERINFO = re.compile(r"(https?://)[^/@\s\"]+@")
 FILES = {"PRE": "p03-preconditions", "F01": "p03-f01-hybrid-agenda", "H01": "p03-h01-equal-review-no-scoring",
          "I01": "p03-i01-snapshot-addendum-carry-forward", "U01": "p03-u01-api-catch-up",
-         "S01": "p03-s01-publication-and-recap-access", "F02": "p03-f02-timezone-dst-cancellation"}
-CHECKS = ("PRE", "F01", "H01", "I01", "U01", "S01", "F02")
+         "S01": "p03-s01-publication-and-recap-access", "F02": "p03-f02-timezone-dst-cancellation",
+         "C01": "p03-c01-historical-recap-visibility", "C02": "p03-c02-personal-commitments-readership"}
+CHECKS = ("PRE", "F01", "H01", "I01", "U01", "C01", "C02", "S01", "F02")
+LABELS = {"C01": "P03-C01 (review correction A: historical recap visibility)",
+          "C02": "P03-C02 (review correction B: personal commitments follow readership)"}
 SCORING_KEYS = {"score", "scores", "rank", "ranking", "attended", "attendees", "attendance_rate", "present",
                 "absent", "participation", "participation_rate", "streak", "leaderboard"}
 
@@ -412,6 +415,100 @@ def main():
              s == 409 and body["error"]["code"] == "FOLLOWUP_NOT_OPEN")
     r.save()
 
+    # ---- C01 · review correction A: historical recap visibility ----------------------------------
+    r.begin("C01", "Review correction A: historical recaps keep their own visibility")
+    r.note("Reproduction from the P03 completion review: a facilitators-only original recap, then a circle-visible")
+    r.note("successor. Before the correction an ordinary participant received the original content and the reason.")
+    s, s4, _ = f1.call("POST", "/api/v1/sessions", {"circle_id": c1, "mode": "hybrid"})
+    sid4 = s4["id"]
+    f1.call("POST", f"/api/v1/sessions/{sid4}/agenda", {"source_checkin_id": l4_ops1["id"]})
+    f1.call("POST", f"/api/v1/sessions/{sid4}/agenda", {"topic": "Pairing across products"})
+    view4 = agenda(f1, sid4)[1]
+    restricted_item = item(view4, "BuildOne release checklist")
+    owners4 = {o["display_name"]: o["principal_id"] for o in view4["owners"]}
+    transition(f1, sid4, "open")
+    s1_ = f1.call("POST", f"/api/v1/sessions/{sid4}/follow-ups",
+                  {"owner_principal_id": owners4["L1 Learner"], "title": "Port the BuildOne checklist to branch builds",
+                   "agenda_item_id": restricted_item["id"], "item_expected_version": restricted_item["version"],
+                   "decision": "L1 ports the checklist."})[0]
+    s2_ = f1.call("POST", f"/api/v1/sessions/{sid4}/follow-ups",
+                  {"owner_principal_id": owners4["L1 Learner"], "title": "Pair with another product team"})[0]
+    transition(f1, sid4, "close")
+    secret = "FACILITATOR-ONLY: vendor escalation on the release tooling"
+    reason = "RESTRICTED REASON: removed the vendor escalation"
+    s3_ = f1.call("POST", f"/api/v1/sessions/{sid4}/recaps", {"content": secret, "visibility": "facilitators"})[0]
+    s4_ = transition(f1, sid4, "publish")[0]
+    v1 = brief(f1, sid4, quiet=True)[1]["recap"]["id"]
+    s5_ = f1.call("POST", f"/api/v1/sessions/{sid4}/recaps",
+                  {"content": "Circle recap: release checklist ported; pairing planned.", "visibility": "circle",
+                   "supersedes_id": v1, "correction_reason": reason})[0]
+    r.expect("setup: two follow-ups for L1, facilitators-only recap v1 published, circle-visible successor v2",
+             (s1_, s2_, s3_, s4_, s5_) == (201, 201, 201, 200, 201))
+    for person in (l1, m1, l3):
+        b = brief(person, sid4)[1]
+        r.expect(f"{person.name}: only the circle-visible recap, as version 1, with no original, no hidden reason",
+                 b["recap"]["content"].startswith("Circle recap") and b["recap"]["content_version"] == 1
+                 and b["recap"]["correction_reason"] is None and b["original_recap"] is None
+                 and [x["content_version"] for x in b["revisions"]] == [1])
+        r.expect(f"{person.name}: no restricted content, reason or metadata anywhere in the brief",
+                 clean(b, "FACILITATOR-ONLY", "vendor escalation", "RESTRICTED REASON"))
+    for person in (f1, f2):
+        b = brief(person, sid4)[1]
+        r.expect(f"{person.name} (facilitator) keeps the full history: v1 original, v2 with its reason",
+                 b["original_recap"]["content"] == secret and b["recap"]["content_version"] == 2
+                 and b["recap"]["correction_reason"] == reason and [x["content_version"] for x in b["revisions"]] == [1, 2])
+    r.save()
+
+    # ---- C02 · review correction B: personal commitments ------------------------------------------
+    r.begin("C02", "Review correction B: personal open commitments follow current readership")
+    r.note("Reproduction from the P03 completion review: L1 owns a commitment raised from a BuildOne item. Before")
+    r.note("the correction it stayed visible to L1 (open commitments, follow-ups, agenda) after the grant was revoked.")
+    restricted_title, open_title = "Port the BuildOne checklist to branch builds", "Pair with another product team"
+
+    def l1_titles():
+        b, a = brief(l1, sid4)[1], agenda(l1, sid4)[1]
+        return ({f["title"] for f in b["my_open_followups"]}, {f["title"] for f in b["followups"]},
+                {f["title"] for f in a["followups"]})
+
+    before = l1_titles()
+    r.expect("with the BuildOne grant, L1 sees the restricted commitment in all three places",
+             all(restricted_title in t for t in before) and all(open_title in t for t in before))
+    refs = a1.call("GET", "/api/v1/project-references", quiet=True)[1]["items"]
+    ops1 = next(x for x in refs if x["external_key"] == "OPS-1")
+    members = a1.call("GET", "/api/v1/admin/memberships?status=active", quiet=True)[1]["items"]
+    l1_member = next(m["id"] for m in members if m["display_name"] == "L1 Learner")
+    original_grants = [{"membership_id": g["membership_id"], "rights": g["rights"]} for g in ops1["grants"]]
+    s = a1.call("PUT", f"/api/v1/project-references/{ops1['id']}/grants",
+                {"version": ops1["version"], "grants": [g for g in original_grants if g["membership_id"] != l1_member]})[0]
+    after = l1_titles()
+    r.expect("admin revokes L1's BuildOne grant (200)", s == 200)
+    r.expect("the restricted commitment is gone from open commitments, brief follow-ups and agenda follow-ups",
+             all(restricted_title not in t for t in after))
+    r.expect("the unrestricted commitment stays (legitimate access preserved)", all(open_title in t for t in after))
+    r.expect("no BuildOne text anywhere in L1's brief or agenda",
+             clean(brief(l1, sid4, quiet=True)[1], "BuildOne") and clean(agenda(l1, sid4, quiet=True)[1], "BuildOne"))
+    hidden = next(f for f in agenda(f1, sid4, quiet=True)[1]["followups"] if f["title"] == restricted_title)
+    s, body, _ = l1.call("PATCH", f"/api/v1/sessions/{sid4}/follow-ups/{hidden['id']}",
+                         {"expected_version": hidden["version"], "state": "done"})
+    r.expect("L1 cannot act on the hidden commitment (404, identical to missing, no text)",
+             s == 404 and clean(body, "BuildOne", "Port the"))
+    still = next(f for f in agenda(f1, sid4)[1]["followups"] if f["id"] == hidden["id"])
+    r.expect("its state, owner and version are preserved (facilitator with access sees it unchanged)",
+             (still["state"], still["version"], still["owner"]["display_name"]) == ("open", hidden["version"], "L1 Learner"))
+    refs = a1.call("GET", "/api/v1/project-references", quiet=True)[1]["items"]
+    ops1 = next(x for x in refs if x["external_key"] == "OPS-1")
+    s = a1.call("PUT", f"/api/v1/project-references/{ops1['id']}/grants",
+                {"version": ops1["version"], "grants": original_grants})[0]
+    restored = l1_titles()
+    r.expect("grant restored: the commitment is back for L1, unchanged",
+             s == 200 and all(restricted_title in t for t in restored))
+    audit = a1.call("GET", "/api/v1/audit?limit=200", quiet=True)[1]["items"]
+    r.expect("follow-up audit history kept (two followup.create successes for this session)",
+             len([e for e in audit if e["action"] == "followup.create" and e["result"] == "success"
+                  and e.get("target_id") in {hidden["id"], next(f["id"] for f in agenda(f1, sid4, quiet=True)[1]["followups"]
+                                                                 if f["title"] == open_title)}]) == 2)
+    r.save()
+
     # ---- S01 · publication and recap access ----------------------------------------------------
     r.begin("S01", "Unauthorized publication and recap access denied or safely redacted")
     for person, expected in ((l1, 403), (m1, 403), (l2, 404), (a1, 404), (bl1, 404)):
@@ -429,7 +526,7 @@ def main():
     r.expect("M1 (no BuildOne grant): item and milestone redacted, numbering 1..2, counts follow",
              [i["number"] for i in b["items"]] == [1, 2] and b["milestones"] == []
              and clean(b, "BuildOne", "build-one", "OPS-1", "tag step"))
-    r.expect("M1 does not see the follow-up raised from the hidden item; its owner L3 does",
+    r.expect("M1 does not see the follow-up raised from the hidden item; its owner L3 (with access) does",
              fu1["id"] not in {f["id"] for f in b["followups"]}
              and fu1["id"] in {f["id"] for f in brief(l3, sid, quiet=True)[1]["followups"]})
     b = brief(f2, sid)[1]
@@ -582,7 +679,7 @@ def main():
     for check in CHECKS:
         rows = [x for x in r.results if x[0] == check]
         verdict = "PASS" if rows and all(x[2] == "PASS" for x in rows) else "FAIL"
-        label = check if check == "PRE" else f"P03-{check}" + (" (API side)" if check == "U01" else "")
+        label = LABELS.get(check) or (check if check == "PRE" else f"P03-{check}" + (" (API side)" if check == "U01" else ""))
         summary.append(f"{label}: {verdict} ({sum(x[2] == 'PASS' for x in rows)}/{len(rows)})")
     summary.append("")
     summary.append(f"TOTAL: {len(r.results) - len(failed)}/{len(r.results)} assertions passed")

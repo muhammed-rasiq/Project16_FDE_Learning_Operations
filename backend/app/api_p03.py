@@ -588,10 +588,11 @@ def update_agenda_item(session_id: str, item_id: str, body: AgendaItemUpdate, re
 
 # ---- follow-ups, recaps, addenda and brief (P03-B4) ------------------------------------
 #
-# A follow-up is visible to its owner, and to other participants unless it was raised from an agenda item
-# they cannot see (its title may describe restricted work). A carried agenda item follows the same rule.
-# Publishing freezes a recap snapshot (items, notes, statuses, milestones, follow-ups); readers see only the
-# snapshot entries they may see today. Corrections are successor revisions; the original stays readable.
+# A follow-up raised from an agenda item is visible to a participant, its owner included, only while that
+# item is visible to them today (its title may describe restricted work); others are visible to participants.
+# A carried agenda item follows the same rule. Publishing freezes a recap snapshot (items, notes, statuses,
+# milestones, follow-ups); readers see only the snapshot entries they may see today. Corrections are successor
+# revisions; each revision keeps its own visibility, so the original stays readable to those allowed to read it.
 # Addenda are kept apart from the recap. Nothing here records or derives attendance.
 
 class FollowupCreate(Strict):
@@ -665,7 +666,9 @@ def followup_visible(connection, session, followup_id, depth=0) -> bool:
     f = connection.execute(text(FOLLOWUP_SQL + " AND f.id = :f"), {"o": session.org_id, "f": followup_id}).first()
     if f is None:
         return False
-    if f.owner_principal_id == session.principal_id or f.agenda_item_id is None:
+    # Ownership alone never discloses a follow-up (P03 review, Finding B): one raised from an agenda item is
+    # visible only while that item is visible to the reader today, owner included.
+    if f.agenda_item_id is None:
         return True
     row = connection.execute(text(AGENDA_SQL + " AND a.id = :i"),
                              {"o": session.org_id, "s": f.session_id, "i": f.agenda_item_id}).first()
@@ -950,6 +953,7 @@ def brief_view(connection, session, srow, addenda_after=(None, None), addenda_li
           AND s.circle_id = :c AND f.owner_principal_id = :me AND f.state = 'open'
         ORDER BY f.due_on NULLS LAST, f.created_at LIMIT 50
     """), {"o": session.org_id, "c": srow.circle_id, "me": me}).all()
+    mine = [f for f in mine if followup_visible(connection, session, f.id)]
     adds = connection.execute(text(ADDENDA_SQL + """
           AND (CAST(:m AS timestamptz) IS NULL OR (d.created_at, d.id) > (CAST(:m AS timestamptz), CAST(:i AS uuid)))
         ORDER BY d.created_at, d.id
@@ -957,23 +961,31 @@ def brief_view(connection, session, srow, addenda_after=(None, None), addenda_li
     adds = [d for d in adds if _addendum_visible(d, me, facilitator, projects)]
     page = adds[:addenda_limit]
 
+    # Each stored revision keeps its own visibility (P03 review, Finding A). A reader gets only the revisions
+    # they may read, numbered 1..n within what they can read, so a hidden version leaves no content, reason,
+    # date or version number behind. A correction reason is shown only when the version it corrects is
+    # readable too. A broader successor never opens up its predecessor. Stored history is unchanged.
+    readable = [r for r in revisions if facilitator or r.visibility == "circle"]
+    number = {r.id: n for n, r in enumerate(readable, start=1)}
+
     def recap_view(r):
-        return {"id": str(r.id), "content_version": r.content_version, "content": r.content,
+        return {"id": str(r.id), "content_version": number[r.id], "content": r.content,
                 "visibility": r.visibility, "created_at": _iso(r.created_at), "author": r.author_name,
-                "correction_reason": r.correction_reason}
+                "correction_reason": r.correction_reason if r.supersedes_id in number else None}
 
     return {
         "status": "published" if published else "preview",
         "session": session_view(connection, session, srow),
         "recap": recap_view(latest) if latest else None,
-        "original_recap": recap_view(revisions[0]) if len(revisions) > 1 else None,
-        "revisions": [{"content_version": r.content_version, "created_at": _iso(r.created_at),
-                       "correction_reason": r.correction_reason} for r in revisions],
+        "original_recap": recap_view(readable[0]) if len(readable) > 1 else None,
+        "revisions": [{"content_version": number[r.id], "created_at": _iso(r.created_at),
+                       "correction_reason": r.correction_reason if r.supersedes_id in number else None}
+                      for r in readable],
         "items": items, "milestones": milestones, "followups": followups,
         "my_open_followups": [followup_view(f, me) for f in mine],
         "addenda": [{"id": str(d.id), "content": d.content, "scope": d.scope, "created_at": _iso(d.created_at),
                      "author": {"display_name": d.author_name, "is_you": d.author_principal_id == me},
-                     "recap_version_at_time": next((r.content_version for r in revisions if r.id == d.recap_id), None),
+                     "recap_version_at_time": number.get(d.recap_id),
                      "attached_update": ({"checkin_id": str(d.source_checkin_id), "summary": d.source_summary}
                                          if d.source_checkin_id else None)} for d in page],
         "addenda_next_cursor": (_encode_cursor(page[-1].created_at, page[-1].id)
